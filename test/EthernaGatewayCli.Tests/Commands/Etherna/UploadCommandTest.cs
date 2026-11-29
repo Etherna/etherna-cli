@@ -242,24 +242,6 @@ namespace Etherna.GatewayCli.Commands.Etherna
         }
 
         [Fact]
-        public async Task RunAsync_ReportsAFailedFundingOfTheTraffic()
-        {
-            // Setup.
-            var filePath = await WriteSourceFileAsync();
-            gatewayServiceMock
-                .Setup(g => g.FundResourceDownloadAsync(It.IsAny<SwarmReference>(), It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new HttpRequestException("gateway unavailable"));
-            var command = BuildCommand();
-
-            // Action.
-            await Record.ExceptionAsync(() => command.RunAsync(["-f", filePath]));
-
-            // Assert.
-            ioServiceMock.Verify(io => io.WriteErrorLine("Error funding resource traffic"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resource traffic funded"), Times.Never);
-        }
-
-        [Fact]
         public async Task RunAsync_RetriesAFailedUpload()
         {
             // Setup.
@@ -294,15 +276,45 @@ namespace Etherna.GatewayCli.Commands.Etherna
         }
 
         [Fact]
+        public async Task RunAsync_ThrowsWhenTheFundingOfTheTrafficFails()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var directoryPath = await WriteSourceDirectoryAsync();
+            gatewayServiceMock
+                .Setup(g => g.FundResourceDownloadAsync(It.IsAny<SwarmReference>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new HttpRequestException("gateway unavailable"));
+            var command = BuildCommand();
+
+            // Assert.
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => command.RunAsync(["-f", filePath, directoryPath]));
+            Assert.Equal($"Can't fund the traffic of \"{filePath}\"", exception.Message);
+            ioServiceMock.Verify(io => io.WriteLine($"Reference: {fileReference}"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteErrorLine("Error funding resource traffic"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic funded"), Times.Never);
+
+            //the command stops at the first source that fails
+            VerifyUploadedDirectory(directoryPath, Times.Never());
+        }
+
+        [Fact]
         public async Task RunAsync_ThrowsWhenTheUploadKeepsFailing()
         {
             // Setup.
             var filePath = await WriteSourceFileAsync();
+            var directoryPath = await WriteSourceDirectoryAsync();
             SetupUploadFile().ThrowsAsync(new HttpRequestException("gateway unavailable"));
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAnyAsync<Exception>(() => command.RunAsync([filePath]));
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => command.RunAsync([filePath, directoryPath]));
+            Assert.Equal($"Can't upload \"{filePath}\" after 10 retries", exception.Message);
+            VerifyUploadedFile(Times.Exactly(10));
+
+            //the command stops at the first source that fails
+            VerifyUploadedDirectory(directoryPath, Times.Never());
         }
 
         [Fact]
@@ -327,18 +339,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             await command.RunAsync([directoryPath]);
 
             // Assert.
-            gatewayServiceMock.Verify(
-                g => g.UploadDirectoryAsync(
-                    directoryPath,
-                    batchId,
-                    (ushort)0,
-                    true,
-                    null,
-                    null,
-                    null,
-                    RedundancyLevel.None,
-                    It.IsAny<CancellationToken>()),
-                Times.Once);
+            VerifyUploadedDirectory(directoryPath, Times.Once());
             ioServiceMock.Verify(io => io.WriteLine($"Uploading {directoryPath}..."), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine($"Reference: {directoryReference}"), Times.Once);
         }
@@ -418,6 +419,20 @@ namespace Etherna.GatewayCli.Commands.Etherna
                 It.IsAny<string?>(),
                 It.IsAny<RedundancyLevel>(),
                 It.IsAny<CancellationToken>()));
+
+        private void VerifyUploadedDirectory(string directoryPath, Times times) =>
+            gatewayServiceMock.Verify(
+                g => g.UploadDirectoryAsync(
+                    directoryPath,
+                    batchId,
+                    (ushort)0,
+                    true,
+                    null,
+                    null,
+                    null,
+                    RedundancyLevel.None,
+                    It.IsAny<CancellationToken>()),
+                times);
 
         private void VerifyUploadedFile(Times times) =>
             gatewayServiceMock.Verify(
