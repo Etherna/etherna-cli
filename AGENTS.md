@@ -42,6 +42,7 @@ Solution `EthernaGatewayCli.sln`: the source project **`src/EthernaGatewayCli`**
 - **All console I/O goes through `IIoService`** (CliHelper's `ConsoleIoService`; commands use the inherited `IoService` property) — never `Console` directly.
 - **Swarm value types come from the SwarmSdk libraries** (`BzzValue`, `PostageBatchId`, `SwarmHash`, `RedundancyLevel`, …); chunking comes from SwarmSdk's `IChunkService`, registered in `AddCoreServices`.
 - **Uploads retry, then fail.** `upload` and `chunk upload` retry a failed upload up to 10 times in a row, 5 seconds apart. When the attempts are exhausted the command throws, and `upload` doesn't go on with the following sources; a traffic funding (`-f/--fund-traffic`) that fails stops it the same way. A failed upload never ends as a completed command.
+- **A failed funding fails the command.** `resource fund` tries both the fundings that were asked (`-p/--pin`, `-t/--traffic`), reports the error of each one that fails, then throws: it never ends as a completed command with a funding left undone.
 - **Update check on every run.** `EthernaCommand.RunAsync` compares the running version against the latest GitHub release via `EthernaVersionControl.CheckNewVersionAsync`; when a newer version exists, execution stops unless `-i/--ignore-update` is passed.
 - **No `ConfigureAwait(false)`** — this is an application, and `CA2007` is disabled in `.editorconfig`. (This is the opposite of the Etherna SDK/library repos.)
 
