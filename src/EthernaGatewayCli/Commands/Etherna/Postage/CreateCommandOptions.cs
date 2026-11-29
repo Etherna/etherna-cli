@@ -17,6 +17,7 @@ using Etherna.CliHelper.Commands.Models.OptionRequirements;
 using Etherna.SwarmSdk.Models;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Etherna.GatewayCli.Commands.Etherna.Postage
 {
@@ -25,10 +26,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
         // Definitions.
         public override IEnumerable<CommandOption> Definitions =>
         [
-            new("-a", "--amount", "Specify the amount to use", args => Amount = BzzValue.FromPlurString(args[0]), [typeof(long)]),
-            new("-d", "--depth", "Specify the postage batch depth", args => Depth = int.Parse(args[0]), [typeof(int)]), 
+            new("-a", "--amount", "Specify the amount to use", args => Amount = BzzValue.TryParse(args[0], CultureInfo.InvariantCulture, out var amount) ? amount : throw new ArgumentException($"--amount takes a whole number of PLUR, not '{args[0]}'"), [typeof(long)]),
+            new("-d", "--depth", "Specify the postage batch depth", args => Depth = OptionArgParser.ParseInt32("--depth", args[0]), [typeof(int)]), 
             new("-l", "--label", "Set a custom postage batch label", args => Label = args[0], [typeof(string)]),
-            new("-t", "--ttl", "Specify the time to live to obtain in days", args => Ttl = TimeSpan.FromDays(int.Parse(args[0])), [typeof(int)])
+            new("-t", "--ttl", "Specify the time to live to obtain in days", args => Ttl = TimeSpan.FromDays(OptionArgParser.ParseInt32("--ttl", args[0])), [typeof(int)])
         ];
         public override IEnumerable<OptionRequirementBase> Requirements =>
         [

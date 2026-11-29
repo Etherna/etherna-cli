@@ -169,19 +169,22 @@ namespace Etherna.GatewayCli.Commands.Etherna
         }
 
         [Theory]
-        [InlineData("-c", "many")]
-        [InlineData("-c", "-1")]
-        [InlineData("-c", "65536")]
-        [InlineData("-r", "strong")]
-        [InlineData("-t", "one-year")]
-        [InlineData("-t", "1.5")]
-        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string option, string value)
+        [InlineData("-c", "many", "--compact-level")]
+        [InlineData("-c", "-1", "--compact-level")]
+        [InlineData("-c", "65536", "--compact-level")]
+        [InlineData("-r", "strong", "--redundancy-level")]
+        [InlineData("-t", "one-year", "--ttl")]
+        [InlineData("-t", "1.5", "--ttl")]
+        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string option, string value, string optionName)
         {
             // Setup.
             var options = new UploadCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs([option, value], ioServiceMock.Object));
+            var exception = Assert.Throws<ArgumentException>(
+                () => options.ParseArgs([option, value], ioServiceMock.Object));
+            Assert.StartsWith(optionName + " takes a whole number", exception.Message, StringComparison.Ordinal);
+            Assert.EndsWith($"not '{value}'", exception.Message, StringComparison.Ordinal);
         }
 
         [Theory]

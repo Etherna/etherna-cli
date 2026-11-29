@@ -30,10 +30,10 @@ namespace Etherna.GatewayCli.Commands.Etherna
         [
             new(null, "--postage", "Use an existing postage batch. Create a new otherwise", args => UsePostageBatchId = args[0], [typeof(string)]),
             new("-A", "--auto-purchase", "Auto purchase new postage batch", _ => NewPostageAutoPurchase = true),
-            new("-c", "--compact-level", "Chunks compact level", args => CompactLevel = ushort.Parse(args[0]), [typeof(ushort)]),
-            new("-r", "--redundancy-level", "Redundancy level: 0=None, 1=Medium, 2=Strong, 3=Insane, 4=Paranoid", args => RedundancyLevel = (RedundancyLevel)ushort.Parse(args[0]), [typeof(ushort)]),
+            new("-c", "--compact-level", "Chunks compact level", args => CompactLevel = OptionArgParser.ParseUInt16("--compact-level", args[0]), [typeof(ushort)]),
+            new("-r", "--redundancy-level", "Redundancy level: 0=None, 1=Medium, 2=Strong, 3=Insane, 4=Paranoid", args => RedundancyLevel = (RedundancyLevel)OptionArgParser.ParseUInt16("--redundancy-level", args[0]), [typeof(ushort)]),
             new("-l", "--label", "Label of new postage batch", args => NewPostageLabel = args[0], [typeof(string)]),
-            new("-t", "--ttl", $"TTL (days) of new postage batch (default: {DefaultPostageBatchTtl.Days} days)", args => NewPostageTtl = TimeSpan.FromDays(int.Parse(args[0])), [typeof(int)]),
+            new("-t", "--ttl", $"TTL (days) of new postage batch (default: {DefaultPostageBatchTtl.Days} days)", args => NewPostageTtl = TimeSpan.FromDays(OptionArgParser.ParseInt32("--ttl", args[0])), [typeof(int)]),
             new("-f", "--fund-traffic", "Fund resource traffic to everyone", _ => OfferDownload = true),
             new(null, "--no-pin", "Don't pin resource (pinning enabled by default)", _ => PinResource = false)
         ];

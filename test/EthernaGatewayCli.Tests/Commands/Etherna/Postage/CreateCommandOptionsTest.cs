@@ -102,16 +102,18 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
         }
 
         [Theory]
-        [InlineData("-a", "a-lot", "-d", "20")]
-        [InlineData("-a", "414720000", "-d", "deep")]
-        [InlineData("-t", "one-year", "-d", "20")]
-        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(params string[] args)
+        [InlineData("--amount takes a whole number of PLUR, not 'a-lot'", "-a", "a-lot", "-d", "20")]
+        [InlineData("--amount takes a whole number of PLUR, not '1.5'", "-a", "1.5", "-d", "20")]
+        [InlineData("--depth takes a whole number, not 'deep'", "-a", "414720000", "-d", "deep")]
+        [InlineData("--ttl takes a whole number, not 'one-year'", "-t", "one-year", "-d", "20")]
+        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string expectedMessage, params string[] args)
         {
             // Setup.
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(args, ioServiceMock.Object));
+            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(args, ioServiceMock.Object));
+            Assert.Equal(expectedMessage, exception.Message);
         }
 
         [Fact]

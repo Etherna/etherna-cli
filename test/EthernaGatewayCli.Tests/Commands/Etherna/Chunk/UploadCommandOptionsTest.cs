@@ -111,7 +111,9 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             var options = new UploadCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["-t", ttl], ioServiceMock.Object));
+            var exception = Assert.Throws<ArgumentException>(
+                () => options.ParseArgs(["-t", ttl], ioServiceMock.Object));
+            Assert.Equal($"--ttl takes a whole number, not '{ttl}'", exception.Message);
         }
 
         [Theory]
