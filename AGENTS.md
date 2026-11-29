@@ -9,11 +9,12 @@ Target framework is **.NET 10** with `TreatWarningsAsErrors=true` and `AnalysisM
 ```bash
 dotnet restore EthernaGatewayCli.sln
 dotnet build EthernaGatewayCli.sln -c Release
+dotnet test  EthernaGatewayCli.sln -c Release                             # runs the xUnit test project
 dotnet run --project src/EthernaGatewayCli -- --help                      # root help text
 dotnet run --project src/EthernaGatewayCli -- postage create -d 20 -t 365 # example command
 ```
 
-There is no test project: `dotnet build` (warnings-as-errors) is the verification step. When adding logic worth covering, create `test/EthernaGatewayCli.Tests` mirroring the `src/EthernaGatewayCli` folder layout and follow the testing conventions below.
+`dotnet build` (warnings-as-errors) and `dotnet test` are the verification steps. The tests are in `test/EthernaGatewayCli.Tests`, which mirrors the `src/EthernaGatewayCli` folder layout: a change of the code comes with its tests, following the testing conventions below. A red test is an open bug tracked on Jira (see **Open bugs** in the testing conventions), not a broken build.
 
 The project takes a `FrameworkReference` to `Microsoft.AspNetCore.App` (needed by the SDK's native "code" auth flow), so the ASP.NET Core Runtime is a runtime prerequisite alongside the .NET Runtime — release packages also ship in a `selfcontained` variant.
 
@@ -23,12 +24,13 @@ The **`Debug-DevEnv`** build configuration defines the `DEVENV` constant, which 
 
 ## Architecture
 
-Solution `EthernaGatewayCli.sln`, a single project: **`src/EthernaGatewayCli`** (root namespace `Etherna.GatewayCli`; project folder named `EthernaGatewayCli`, assembly `etherna`). Under the root, the namespace mirrors the folder path.
+Solution `EthernaGatewayCli.sln`: the source project **`src/EthernaGatewayCli`** (root namespace `Etherna.GatewayCli`; project folder named `EthernaGatewayCli`, assembly `etherna`) and its test project **`test/EthernaGatewayCli.Tests`** (xUnit + Moq, same root namespace). Under the root, the namespace mirrors the folder path.
 
 - `Program.cs` — the entry point: pre-parses the root options, wires DI (`AddCoreServices` + the CliHelper command tree + the EthernaSdk clients), then resolves and runs `EthernaCommand`.
 - `Commands/` — the command tree, organized by domain: `EthernaCommand` (root, with `EthernaCommandOptions` holding the global options) and `Commands/Etherna/` with `ChunkCommand` (+ `Chunk/`), `DownloadCommand`, `PostageCommand` (+ `Postage/`), `ResourceCommand` (+ `Resource/`), `UploadCommand`.
 - `Services/` — application services behind interfaces: `AuthenticationService` (sign-in via `IEthernaSignInService`, reports the authenticated user), `FileService` (MIME type detection via Mime-Detective), `PostageBatchService` (depth calculation and usable-batch resolution for uploads).
 - `Models/GitHubDto/` — the release-check DTO; `Utilities/EthernaVersionControl.cs` — the GitHub release update check.
+- `Properties/AssemblyInfo.cs` — opens the internals to the test project (`InternalsVisibleTo`), and to the assembly of the Moq proxies, which mocks the internal interfaces.
 
 ### Key cross-cutting points
 
@@ -184,10 +186,14 @@ Options classes use their own sections: `// Definitions.` (the `Definitions`/`Re
 
 ## Testing (xUnit + Moq)
 
-There is currently no test project — when adding tests, follow the conventions of the other Etherna repos:
+`test/EthernaGatewayCli.Tests` mirrors `src/EthernaGatewayCli`. The conventions are the ones of the other Etherna repos:
 
-- `[Fact]` for basic tests, `[Theory]` with `[MemberData]` for parameterized cases
-- AAA pattern with section comments: `// Setup.`, `// Action.`, `// Assert.`
-- xUnit assertions: `Assert.Equal()`, `Assert.NotNull()`, `Assert.Throws<T>()` / `Assert.ThrowsAsync<T>()`
-- Moq for mocking (`new Mock<IIoService>()`)
-- Mirror the folder layout of the project under test (`test/EthernaGatewayCli.Tests` mirroring `src/EthernaGatewayCli`)
+- One `<Class>Test` class for each class under test, in the same namespace and at the same path of the class
+- `[Fact]` for basic tests, `[Theory]` with `[InlineData]`/`[MemberData]` for parameterized cases
+- Test names as `Member_ExpectedBehaviour`; AAA pattern with section comments: `// Setup.`, `// Action.`, `// Assert.`
+- A command is built with `CommandFactory.Create<TCommand>`, from a container holding the services it asks for as CliHelper does, and run with `RunAsync(args)`; an options class is tested through `ParseArgs`
+- Moq for the collaborators that reach the outside (`IIoService`, `IGatewayService`, `IAuthenticationService`, the sign-in clients of Etherna.Authentication), the real services for everything else (`ChunkService`, `FileService`, on the files of a `TempDirectory`)
+- Nothing touches the network. Where the answer of a node matters, like what the SDK throws on a 404, `FakeNode` puts a real `GatewayService` and a real `SwarmClient` over an `HttpMessageHandler` answering from memory
+- The tests that read or redirect the console (also the ones of the code that still writes on it directly) are in the `ConsoleCollection`, which runs alone
+- **Open bugs.** A test asserts the right behaviour also when the code is still wrong: it is a plain `[Fact]`/`[Theory]` that stays red until the bug is fixed. The failing tests of a run are the open bugs, tracked on Jira and closed before the release. Never skip such a test, and never assert a wrong behaviour to keep it green. The issue names its test, the test code carries no issue key
+- `ProgramTest` calls `Program.Main` only with args that end before a command is executed (a help request, args not valid): executing a command checks the last release on GitHub. The exit code is read by running the program in its own process
