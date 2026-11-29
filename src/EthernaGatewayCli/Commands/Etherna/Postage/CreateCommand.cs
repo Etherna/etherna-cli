@@ -51,7 +51,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             }
             else throw new InvalidOperationException("Amount or TTL are required");
             
-            var batchId = await gatewayService.BuyPostageBatchAsync(
+            var (batchId, _) = await gatewayService.BuyPostageBatchAsync(
                 amount,
                 Options.Depth,
                 Options.Label,
