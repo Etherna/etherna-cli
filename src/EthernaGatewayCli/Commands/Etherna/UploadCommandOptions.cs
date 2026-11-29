@@ -40,7 +40,8 @@ namespace Etherna.GatewayCli.Commands.Etherna
         public override IEnumerable<OptionRequirementBase> Requirements =>
         [
             new IfPresentThenOptionRequirement("--postage", new ForbiddenOptionRequirement("--auto-purchase", "--label", "--ttl")),
-            new MaxValueOptionRequirement("--redundancy-level", 4)
+            new MaxValueOptionRequirement("--redundancy-level", 4),
+            new MinValueOptionRequirement("--ttl", 1)
         ];
 
         // Options.

@@ -123,6 +123,9 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             // Assert.
             Assert.Throws<ArgumentException>(
                 () => options.ParseArgs(["-a", "414720000", "-d", "48"], ioServiceMock.Object));
+            ioServiceMock.Verify(
+                io => io.WriteError(It.Is<string>(e => e.Contains("-d has value in range [17, 47]."))),
+                Times.Once);
         }
 
         [Fact]
@@ -134,7 +137,9 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             // Assert.
             Assert.Throws<ArgumentException>(
                 () => options.ParseArgs(["-a", "414720000", "-d", "16"], ioServiceMock.Object));
-            ioServiceMock.Verify(io => io.WriteError(It.Is<string>(e => e.Contains("has min value 17"))), Times.Once);
+            ioServiceMock.Verify(
+                io => io.WriteError(It.Is<string>(e => e.Contains("-d has value in range [17, 47]."))),
+                Times.Once);
         }
 
         [Theory]
@@ -160,6 +165,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             // Assert.
             Assert.Throws<ArgumentException>(
                 () => options.ParseArgs(["-a", amount, "-d", "20"], ioServiceMock.Object));
+            ioServiceMock.Verify(io => io.WriteError(It.Is<string>(e => e.Contains("-a has min value 1."))), Times.Once);
         }
 
         [Fact]
