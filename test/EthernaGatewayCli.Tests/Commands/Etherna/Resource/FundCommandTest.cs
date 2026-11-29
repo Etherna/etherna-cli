@@ -78,6 +78,9 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
 
             // Assert.
             ioServiceMock.Verify(io => io.WriteLine("Resource pinning funded"), Times.Never);
+            ioServiceMock.Verify(
+                io => io.WriteErrorLine("Error funding resource pinning: the gateway doesn't find the resource"),
+                Times.Once);
         }
 
         [Theory]
