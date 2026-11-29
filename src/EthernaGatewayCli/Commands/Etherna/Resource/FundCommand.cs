@@ -44,6 +44,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
 
             // Fund resource.
             IoService.WriteLine($"Funding resource {resourceHash}...");
+            var fundingFailed = false;
             if (Options.FundPinning)
             {
 #pragma warning disable CA1031
@@ -52,12 +53,16 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
                     if (await gatewayService.CreatePinAsync(resourceHash))
                         IoService.WriteLine($"Resource pinning funded");
                     else
+                    {
                         IoService.WriteErrorLine($"Error funding resource pinning: the gateway doesn't find the resource");
+                        fundingFailed = true;
+                    }
                 }
                 catch (Exception e)
                 {
                     IoService.WriteErrorLine($"Error funding resource pinning");
                     IoService.WriteLine(e.ToString());
+                    fundingFailed = true;
                 }
 #pragma warning restore CA1031
             }
@@ -74,9 +79,14 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
                 {
                     IoService.WriteErrorLine($"Error funding resource traffic");
                     IoService.WriteLine(e.ToString());
+                    fundingFailed = true;
                 }
 #pragma warning restore CA1031
             }
+
+            //both the fundings have been tried: the command fails when one of them did
+            if (fundingFailed)
+                throw new InvalidOperationException($"Can't fund resource {resourceHash}");
         }
     }
 }

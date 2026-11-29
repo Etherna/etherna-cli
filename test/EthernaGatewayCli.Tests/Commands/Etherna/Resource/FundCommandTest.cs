@@ -73,10 +73,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
                 .ReturnsAsync(false);
             var command = BuildCommand();
 
-            // Action.
-            await Record.ExceptionAsync(() => command.RunAsync(["-p", ReferenceString]));
-
             // Assert.
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => command.RunAsync(["-p", ReferenceString]));
+            Assert.Equal($"Can't fund resource {ReferenceString}", exception.Message);
             ioServiceMock.Verify(io => io.WriteLine("Resource pinning funded"), Times.Never);
             ioServiceMock.Verify(
                 io => io.WriteErrorLine("Error funding resource pinning: the gateway doesn't find the resource"),
@@ -143,9 +143,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Action.
-            await Record.ExceptionAsync(() => command.RunAsync(["-pt", ReferenceString]));
+            var exception = await Record.ExceptionAsync(() => command.RunAsync(["-pt", ReferenceString]));
 
             // Assert.
+            Assert.IsType<InvalidOperationException>(exception);
             VerifyFundedTraffic(Times.Once());
             ioServiceMock.Verify(io => io.WriteErrorLine("Error funding resource pinning"), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine("Resource pinning funded"), Times.Never);
@@ -166,9 +167,9 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         }
 
         [Theory]
-        [InlineData("-p")]
-        [InlineData("-t")]
-        public async Task RunAsync_ThrowsWhenTheFundingFails(string option)
+        [InlineData("-p", "Error funding resource pinning")]
+        [InlineData("-t", "Error funding resource traffic")]
+        public async Task RunAsync_ThrowsWhenTheFundingFails(string option, string expectedError)
         {
             // Setup.
             gatewayServiceMock
@@ -183,7 +184,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAnyAsync<Exception>(() => command.RunAsync([option, ReferenceString]));
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => command.RunAsync([option, ReferenceString]));
+            Assert.Equal($"Can't fund resource {ReferenceString}", exception.Message);
+            ioServiceMock.Verify(io => io.WriteErrorLine(expectedError), Times.Once);
         }
 
         [Theory]
