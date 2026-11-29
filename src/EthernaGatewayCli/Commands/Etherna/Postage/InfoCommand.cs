@@ -58,19 +58,22 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             await authService.SignInAsync();
 
             // Get postage info
-            PostageBatch? postageBatch = null;
+            PostageBatchResponse? postageBatchResponse = null;
             try
             {
-                postageBatch = await gatewayService.GetPostageBatchAsync(commandArgs[0]);
+                postageBatchResponse = await gatewayService.GetPostageBatchAsync(commandArgs[0]);
             }
             catch (EthernaGatewayApiException e) when (e.StatusCode == 404)
             { }
 
             // Print result.
             IoService.WriteLine();
-            IoService.WriteLine(postageBatch is null
+            IoService.WriteLine(postageBatchResponse is null
                 ? "Postage batch not found."
-                : JsonSerializer.Serialize(postageBatch, SerializerOptions));
+                : JsonSerializer.Serialize(postageBatchResponse.PostageBatch, SerializerOptions));
+            if (postageBatchResponse?.Error is not null)
+                IoService.WriteErrorLine(
+                    $"Postage batch not read live, BlockNumber, Exists and Ttl are unknown: {postageBatchResponse.Error}");
         }
     }
 }

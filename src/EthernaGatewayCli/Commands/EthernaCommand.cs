@@ -19,7 +19,9 @@ using System.Threading.Tasks;
 
 namespace Etherna.GatewayCli.Commands
 {
-    internal sealed class EthernaCommand : CommandBase<EthernaCommandOptions>
+    internal sealed class EthernaCommand(
+        EthernaCommandOptions startupOptions)
+        : CommandBase<EthernaCommandOptions>
     {
         // Properties.
         public override string Description => 
@@ -35,6 +37,13 @@ namespace Etherna.GatewayCli.Commands
         protected override async Task ExecuteAsync(string[] commandArgs)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
+            
+            // Services are configured with the options preceding the first command.
+            if (Options.ApiKey != startupOptions.ApiKey ||
+                Options.CustomGatewayUrl != startupOptions.CustomGatewayUrl ||
+                Options.UseBeeApi != startupOptions.UseBeeApi)
+                throw new ArgumentException(
+                    "--api-key, --bee and --gateway-url are accepted only before the first command");
             
             // Check for new versions.
             var newVersionAvailable = await EthernaVersionControl.CheckNewVersionAsync(IoService);

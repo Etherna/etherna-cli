@@ -38,13 +38,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Etherna.CliHelper" Version="0.2.0-alpha.8" />
-    <PackageReference Include="EthernaSdk.Users.Gateway" Version="0.4.0-alpha.236" />
-    <PackageReference Include="GitVersion.MsBuild" Version="6.7.0">
+    <PackageReference Include="Etherna.CliHelper" Version="0.2.0-alpha.34" />
+    <PackageReference Include="Etherna.Sdk.Users.Gateway" Version="0.4.0-alpha.287" />
+    <PackageReference Include="GitVersion.MsBuild" Version="7.0.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.300">
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.404">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

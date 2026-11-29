@@ -22,7 +22,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
         // Definitions.
         public override IEnumerable<CommandOption> Definitions =>
         [
-            new("-i", "--index-filename", "Index file name in root directory", args => IndexFilename = args[0], [typeof(string)]),
+            new(null, "--index-filename", "Index file name in root directory", args => IndexFilename = args[0], [typeof(string)]),
         ];
 
         // Options.

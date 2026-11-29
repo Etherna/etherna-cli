@@ -68,6 +68,7 @@ namespace Etherna.GatewayCli
             {
                 ApiKey = ethernaCommandOptions.ApiKey
             });
+            services.AddSingleton(ethernaCommandOptions);
             services.AddCliHelper<ConsoleIoService>()
                 .AddCommand<Commands.EthernaCommand>(subCommands => subCommands
                     .AddCommand<Commands.Etherna.ChunkCommand>(subCommands => subCommands

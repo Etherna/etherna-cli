@@ -18,7 +18,7 @@ A CLI interface to the Etherna Gateway.
     Program distributed under AGPLv3 license. Copyright since 2024 by Etherna SA.
     You can find source code at: https://github.com/Etherna/etherna-gateway-cli
 
-Usage:  etherna [ETHERNA_OPTIONS] COMMAND
+Usage:  etherna [OPTIONS] COMMAND
 
 Commands:
   chunk       Manage swarm chunks

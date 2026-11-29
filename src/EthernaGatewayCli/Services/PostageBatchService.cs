@@ -140,16 +140,25 @@ namespace Etherna.GatewayCli.Services
             else
             {
                 //get info about existing postage batch
-                PostageBatch postageBatch;
+                PostageBatchResponse postageBatchResponse;
                 try
                 {
-                    postageBatch = await gatewayService.GetPostageBatchAsync(useBatchId.Value);
+                    postageBatchResponse = await gatewayService.GetPostageBatchAsync(useBatchId.Value);
                 }
                 catch (EthernaGatewayApiException e) when (e.StatusCode == 404)
                 {
                     ioService.WriteErrorLine($"Unable to find postage batch \"{useBatchId}\".");
                     throw;
                 }
+                
+                //verify if it has been read live
+                if (postageBatchResponse.Error is not null)
+                {
+                    ioService.WriteErrorLine(
+                        $"Unable to read postage batch \"{useBatchId}\": {postageBatchResponse.Error}");
+                    throw new InvalidOperationException();
+                }
+                var postageBatch = postageBatchResponse.PostageBatch;
                 
                 //verify if it is usable
                 if (!postageBatch.IsUsable)

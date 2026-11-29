@@ -121,7 +121,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
                     e is HttpRequestException
                         or InvalidOperationException
                         or WebSocketException
-                        or OperationCanceledException)
+                        or OperationCanceledException
+                        or TimeoutException)
                 {
                     IoService.WriteErrorLine($"Error uploading chunks");
                     IoService.WriteLine(e.ToString());
