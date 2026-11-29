@@ -49,8 +49,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
 #pragma warning disable CA1031
                 try
                 {
-                    await gatewayService.CreatePinAsync(resourceHash);
-                    IoService.WriteLine($"Resource pinning funded");
+                    if (await gatewayService.CreatePinAsync(resourceHash))
+                        IoService.WriteLine($"Resource pinning funded");
+                    else
+                        IoService.WriteErrorLine($"Error funding resource pinning: the gateway doesn't find the resource");
                 }
                 catch (Exception e)
                 {
