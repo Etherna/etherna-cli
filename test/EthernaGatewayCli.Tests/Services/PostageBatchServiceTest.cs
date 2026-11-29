@@ -15,6 +15,7 @@
 using Etherna.CliHelper.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk;
+using Etherna.SwarmSdk.Exceptions;
 using Etherna.SwarmSdk.Models;
 using Etherna.SwarmSdk.Services;
 using Moq;
@@ -316,8 +317,9 @@ namespace Etherna.GatewayCli.Services
             var postageBatchService = BuildPostageBatchService(gatewayService);
 
             // Assert.
-            await Assert.ThrowsAnyAsync<Exception>(
+            var exception = await Assert.ThrowsAnyAsync<SwarmSdkApiException>(
                 () => postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, batchId, null));
+            Assert.Equal(404, exception.StatusCode);
             ioServiceMock.Verify(
                 io => io.WriteErrorLine($"Unable to find postage batch \"{BatchIdString}\"."),
                 Times.Once);

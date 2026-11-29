@@ -14,8 +14,8 @@
 
 using Etherna.CliHelper.Commands.Models;
 using Etherna.GatewayCli.Services;
-using Etherna.Sdk.Gateway.GenClients;
 using Etherna.Sdk.Users.Gateway.Services;
+using Etherna.SwarmSdk.Exceptions;
 using Etherna.SwarmSdk.JsonConverters;
 using Etherna.SwarmSdk.Models;
 using System;
@@ -63,7 +63,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             {
                 postageBatchResponse = await gatewayService.GetPostageBatchAsync(commandArgs[0]);
             }
-            catch (EthernaGatewayApiException e) when (e.StatusCode == 404)
+            catch (SwarmSdkApiException e) when (e.StatusCode == 404)
             { }
 
             // Print result.

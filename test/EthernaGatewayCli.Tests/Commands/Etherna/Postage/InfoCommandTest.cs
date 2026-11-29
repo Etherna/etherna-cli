@@ -16,6 +16,7 @@ using Etherna.CliHelper.Services;
 using Etherna.GatewayCli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk;
+using Etherna.SwarmSdk.Exceptions;
 using Etherna.SwarmSdk.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -130,6 +131,22 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             ioServiceMock.Verify(
                 io => io.WriteErrorLine(It.Is<string>(e => e.Contains("owner node unreachable"))),
                 Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_ThrowsAnErrorOfTheNodeThatIsNotANotFound()
+        {
+            // Setup.
+            var gatewayService = FakeNode.BuildGatewayService(
+                SwarmClients.Beehive,
+                HttpStatusCode.InternalServerError,
+                """{"code":500,"message":"internal server error"}""");
+            var command = BuildCommand(gatewayService);
+
+            // Assert.
+            var exception = await Assert.ThrowsAnyAsync<SwarmSdkApiException>(() => command.RunAsync([BatchIdString]));
+            Assert.Equal(500, exception.StatusCode);
+            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found."), Times.Never);
         }
 
         [Fact]
