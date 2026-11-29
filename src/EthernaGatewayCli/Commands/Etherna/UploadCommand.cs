@@ -121,8 +121,9 @@ namespace Etherna.GatewayCli.Commands.Etherna
                 }
 
                 if (!uploadSucceeded)
-                    IoService.WriteErrorLine($"Can't upload \"{path}\" after {UploadMaxRetry} retries");
-                else if (Options.OfferDownload)
+                    throw new InvalidOperationException($"Can't upload \"{path}\" after {UploadMaxRetry} retries");
+
+                if (Options.OfferDownload)
                 {
 #pragma warning disable CA1031
                     try
@@ -134,6 +135,8 @@ namespace Etherna.GatewayCli.Commands.Etherna
                     {
                         IoService.WriteErrorLine($"Error funding resource traffic");
                         IoService.WriteLine(e.ToString());
+
+                        throw new InvalidOperationException($"Can't fund the traffic of \"{path}\"");
                     }
 #pragma warning restore CA1031
                 }

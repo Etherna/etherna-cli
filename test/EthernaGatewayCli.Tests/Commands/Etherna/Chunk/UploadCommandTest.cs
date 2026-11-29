@@ -237,7 +237,15 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAnyAsync<Exception>(() => command.RunAsync([tempDirectory.DirPath]));
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => command.RunAsync([tempDirectory.DirPath]));
+            Assert.Equal("Can't upload the chunks after 10 retries: 0 of 2 uploaded", exception.Message);
+            gatewayServiceMock.Verify(
+                g => g.ChunksBulkUploadAsync(
+                    It.IsAny<SwarmChunk[]>(),
+                    It.IsAny<PostageBatchId>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Exactly(10));
             ioServiceMock.Verify(
                 io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("successfully"))),
                 Times.Never);

@@ -135,6 +135,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
                 }
             }
             
+            if (totalUploaded < chunkFiles.Length)
+                throw new InvalidOperationException(
+                    $"Can't upload the chunks after {UploadMaxRetry} retries: {totalUploaded} of {chunkFiles.Length} uploaded");
+            
             IoService.WriteLine($"Uploaded {totalUploaded} chunks successfully.");
         }
         
