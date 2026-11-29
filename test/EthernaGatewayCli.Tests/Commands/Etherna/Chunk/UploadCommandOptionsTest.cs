@@ -124,6 +124,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
 
             // Assert.
             Assert.Throws<ArgumentException>(() => options.ParseArgs(["--ttl", ttl], ioServiceMock.Object));
+            ioServiceMock.Verify(io => io.WriteError(It.Is<string>(e => e.Contains("--ttl has min value 1."))), Times.Once);
         }
 
         [Theory]

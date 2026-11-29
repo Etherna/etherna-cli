@@ -35,7 +35,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             new ExclusiveOptionRequirement("--amount", "--ttl"),
             new RequireOneOfOptionRequirement("--amount", "--ttl"),
             new RequireOneOfOptionRequirement("--depth"),
-            new MinValueOptionRequirement("--depth", 17),
+            new MinValueOptionRequirement("--amount", 1),
+            new RangeOptionRequirement("--depth", PostageBatch.MinDepth, PostageBatch.MaxDepth),
             new MinValueOptionRequirement("--ttl", 1)
         ];
 

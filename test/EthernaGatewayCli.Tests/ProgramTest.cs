@@ -161,7 +161,7 @@ namespace Etherna.GatewayCli
             // Assert.
             var writtenOutput = output.ToString() + error;
             Assert.Contains("--amount, --ttl at least one is required.", writtenOutput);
-            Assert.Contains("--depth has min value 17.", writtenOutput);
+            Assert.Contains("--depth has value in range [17, 47].", writtenOutput);
         }
 
         [Theory]

@@ -34,7 +34,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
         ];
         public override IEnumerable<OptionRequirementBase> Requirements =>
         [
-            new IfPresentThenOptionRequirement("--postage", new ForbiddenOptionRequirement("--auto-purchase", "--label", "--ttl"))
+            new IfPresentThenOptionRequirement("--postage", new ForbiddenOptionRequirement("--auto-purchase", "--label", "--ttl")),
+            new MinValueOptionRequirement("--ttl", 1)
         ];
 
         // Options.
