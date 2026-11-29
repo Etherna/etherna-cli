@@ -13,8 +13,8 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Services;
-using Etherna.Sdk.Gateway.GenClients;
 using Etherna.Sdk.Users.Gateway.Services;
+using Etherna.SwarmSdk.Exceptions;
 using Etherna.SwarmSdk.Hashing;
 using Etherna.SwarmSdk.Hashing.Postage;
 using Etherna.SwarmSdk.Hashing.Signer;
@@ -145,7 +145,7 @@ namespace Etherna.GatewayCli.Services
                 {
                     postageBatchResponse = await gatewayService.GetPostageBatchAsync(useBatchId.Value);
                 }
-                catch (EthernaGatewayApiException e) when (e.StatusCode == 404)
+                catch (SwarmSdkApiException e) when (e.StatusCode == 404)
                 {
                     ioService.WriteErrorLine($"Unable to find postage batch \"{useBatchId}\".");
                     throw;
