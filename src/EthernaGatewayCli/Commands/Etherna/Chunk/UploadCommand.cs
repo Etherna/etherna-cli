@@ -53,12 +53,16 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             if (commandArgs.Length != 1)
                 throw new ArgumentException("Upload requires exactly 1 argument");
             var dirPath = commandArgs[0];
+            
+            // Search chunks.
+            var chunkFiles = Directory.GetFiles(dirPath, '*' + LocalDirectoryChunkStore.CacFileExtension, SearchOption.TopDirectoryOnly);
+            if (chunkFiles.Length == 0)
+                throw new ArgumentException($"No chunks found in \"{dirPath}\"");
 
             // Authenticate user.
             await authService.SignInAsync();
             
-            // Search chunks and calculate required postage batch depth.
-            var chunkFiles = Directory.GetFiles(dirPath, '*' + LocalDirectoryChunkStore.CacFileExtension, SearchOption.TopDirectoryOnly);
+            // Calculate required postage batch depth.
             using var postageBuckets = new PostageBuckets();
             foreach (var chunkPath in chunkFiles)
             {

@@ -109,7 +109,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAnyAsync<Exception>(() => command.RunAsync([tempDirectory.DirPath]));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(
+                () => command.RunAsync([tempDirectory.DirPath]));
+            Assert.Equal($"No chunks found in \"{tempDirectory.DirPath}\"", exception.Message);
+            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
             postageBatchServiceMock.Verify(
                 p => p.GetUsablePostageBatchAsync(
                     It.IsAny<int>(),
@@ -260,6 +263,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             // Assert.
             await Assert.ThrowsAsync<DirectoryNotFoundException>(
                 () => command.RunAsync([tempDirectory.GetPath("missing")]));
+            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
         }
 
         [Fact]
