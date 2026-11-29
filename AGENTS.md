@@ -144,7 +144,7 @@ Options classes use their own sections: `// Definitions.` (the `Definitions`/`Re
 - Nullable reference types enabled (`<Nullable>enable</Nullable>`)
 - `ArgumentNullException.ThrowIfNull(param)` for parameter validation (no redundant name argument)
 - `is null` / `is not null` (not `== null`)
-- Prefer `null` over `default` as default value for optional parameters
+- Prefer `null` over `default` wherever the type admits it: optional parameter defaults, late-init member initializers (`= null!`, not `= default!`), returns and assignments. Keep `default` only where `null` can't apply: non-nullable value types (e.g. `CancellationToken cancellationToken = default`) and unconstrained generic type parameters.
 - `??` and `??=` operators; throw expressions: `?? throw new InvalidOperationException()`
 
 ## Formatting
@@ -159,7 +159,7 @@ Options classes use their own sections: `// Definitions.` (the `Definitions`/`Re
 ## C# Language Features
 
 - Pattern matching: `is`, `is not`, type patterns, property patterns
-- Prefer a property pattern over a chain of `&&` that combines a type/null check with member accesses: it expresses the condition as a single declarative "shape" the value must match
+- Prefer a property pattern over a chain of `&&` that combines a type/null check with member accesses: it expresses the condition as a single declarative "shape" the value must match. This applies also to pure boolean member chains on the same value, with no type/null check involved: `field is { IsInitOnly: false, IsLiteral: false }`, not `!field.IsInitOnly && !field.IsLiteral`
 - Switch expressions for multi-branch returns
 - Primary constructors everywhere applicable
 - Collection expressions: `[]`, `[..spread]`
@@ -167,6 +167,7 @@ Options classes use their own sections: `// Definitions.` (the `Definitions`/`Re
 - Target-typed `new()` when type is clear from context (for non-collection types)
 - Tuple deconstruction for multiple return values
 - Use the `field` keyword for field-backed properties (e.g. lazy initialization) instead of declaring an explicit backing field: `public T Prop => field ??= Compute();`
+- Lock fields: prefer the dedicated `System.Threading.Lock` type (.NET 9+) over a plain `object` — more expressive, and the compiler enforces correct `lock` usage on it.
 
 ## LINQ
 
