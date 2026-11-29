@@ -1,0 +1,214 @@
+// Copyright 2024-present Etherna SA
+// This file is part of Etherna Gateway CLI.
+// 
+// Etherna Gateway CLI is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation,
+// either version 3 of the License, or (at your option) any later version.
+// 
+// Etherna Gateway CLI is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU Affero General Public License for more details.
+// 
+// You should have received a copy of the GNU Affero General Public License along with Etherna Gateway CLI.
+// If not, see <https://www.gnu.org/licenses/>.
+
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Etherna.GatewayCli
+{
+    //the program writes on the console
+    [Collection(ConsoleCollection.Name)]
+    public sealed class ProgramTest : IDisposable
+    {
+        // Fields.
+        private readonly StringWriter error = new();
+        private readonly TextWriter originalError = Console.Error;
+        private readonly TextWriter originalOut = Console.Out;
+        private readonly StringWriter output = new();
+
+        // Constructor and dispose.
+        public ProgramTest()
+        {
+            Console.SetOut(output);
+            Console.SetError(error);
+        }
+
+        public void Dispose()
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+            output.Dispose();
+            error.Dispose();
+        }
+
+        // Tests.
+        [Fact]
+        public async Task Main_AcceptsEveryRootOptionBeforeTheFirstCommand()
+        {
+            // Action.
+            await Program.Main(
+            [
+                "--api-key", "id.secret", "--bee", "--gateway-url", "http://localhost:1633/", "--ignore-update",
+                "chunk", "create", "--help"
+            ]);
+
+            // Assert.
+            Assert.Contains("Usage:  etherna chunk create [OPTIONS] SOURCE OUTPUT_DIR", output.ToString());
+        }
+
+        [Fact]
+        public async Task Main_ExitsWithAnErrorCodeWhenTheArgsAreNotValid()
+        {
+            // Action.
+            var exitCode = await RunProgramProcessAsync("upload", "--not-an-option", "source");
+
+            // Assert.
+            Assert.NotEqual(0, exitCode);
+        }
+
+        [Fact]
+        public async Task Main_ExitsWithZeroAfterTheHelp()
+        {
+            // Action.
+            var exitCode = await RunProgramProcessAsync("--help");
+
+            // Assert.
+            Assert.Equal(0, exitCode);
+        }
+
+        [Theory]
+        [InlineData("-i", "--help")]
+        [InlineData("--help", "-i")]
+        [InlineData("-h", "--bee")]
+        public async Task Main_PrintsTheHelpAskedTogetherWithARootOption(params string[] args)
+        {
+            // Action.
+            await Program.Main(args);
+
+            // Assert.
+            Assert.Contains("Usage:  etherna [OPTIONS] COMMAND", output.ToString());
+        }
+
+        [Fact]
+        public async Task Main_PrintsTheHelpEmbeddedInTheReadme()
+        {
+            // Setup.
+            var readmeLines = await File.ReadAllLinesAsync(Path.Combine(FindRepositoryPath(), "README.md"));
+            var readmeHelpLines = readmeLines
+                .SkipWhile(l => l != "```").Skip(1)
+                .TakeWhile(l => l != "```");
+
+            // Action.
+            await Program.Main(["--help"]);
+
+            // Assert.
+            Assert.Equal(
+                string.Join('\n', readmeHelpLines).Trim(),
+                output.ToString().ReplaceLineEndings("\n").Trim());
+        }
+
+        [Theory]
+        [InlineData(new string[0], "Usage:  etherna [OPTIONS] COMMAND")]
+        [InlineData(new[] { "-h" }, "Usage:  etherna [OPTIONS] COMMAND")]
+        [InlineData(new[] { "--help" }, "Usage:  etherna [OPTIONS] COMMAND")]
+        [InlineData(new[] { "chunk" }, "Usage:  etherna chunk [OPTIONS] COMMAND")]
+        [InlineData(new[] { "chunk", "create" }, "Usage:  etherna chunk create [OPTIONS] SOURCE OUTPUT_DIR")]
+        [InlineData(new[] { "chunk", "upload", "-h" }, "Usage:  etherna chunk upload [OPTIONS] CHUNK_DIR")]
+        [InlineData(new[] { "download", "--help" }, "Usage:  etherna download [OPTIONS] RESOURCE")]
+        [InlineData(new[] { "postage" }, "Usage:  etherna postage [OPTIONS] COMMAND")]
+        [InlineData(new[] { "postage", "create" }, "Usage:  etherna postage create OPTIONS")]
+        [InlineData(new[] { "postage", "info" }, "Usage:  etherna postage info [OPTIONS] POSTAGE_ID")]
+        [InlineData(new[] { "resource" }, "Usage:  etherna resource [OPTIONS] COMMAND")]
+        [InlineData(new[] { "resource", "defund" }, "Usage:  etherna resource defund OPTIONS RESOURCE_ID")]
+        [InlineData(new[] { "resource", "fund" }, "Usage:  etherna resource fund OPTIONS RESOURCE_ID")]
+        [InlineData(new[] { "resource", "list", "--help" }, "Usage:  etherna resource list [OPTIONS]")]
+        [InlineData(new[] { "upload" }, "Usage:  etherna upload [OPTIONS] SOURCE [SOURCE ...]")]
+        public async Task Main_PrintsTheHelpOfEveryCommand(string[] args, string expectedUsage)
+        {
+            // Action.
+            await Program.Main(args);
+
+            // Assert.
+            Assert.Contains(expectedUsage, output.ToString());
+            Assert.DoesNotContain("Exception", output.ToString());
+            Assert.Equal("", error.ToString());
+        }
+
+        [Fact]
+        public async Task Main_ReportsAGatewayUrlNotValid()
+        {
+            // Action.
+            var exception = await Record.ExceptionAsync(
+                () => Program.Main(["--gateway-url", "not a url", "chunk", "--help"]));
+
+            // Assert.
+            Assert.Null(exception);
+            Assert.DoesNotContain("Usage:", output.ToString());
+            Assert.NotEqual("", output.ToString() + error);
+        }
+
+        [Fact]
+        public async Task Main_ReportsTheViolatedRequirementsOfTheOptions()
+        {
+            // Action.
+            await Program.Main(["postage", "create", "--depth", "16"]);
+
+            // Assert.
+            var writtenOutput = output.ToString() + error;
+            Assert.Contains("--amount, --ttl at least one is required.", writtenOutput);
+            Assert.Contains("--depth has min value 17.", writtenOutput);
+        }
+
+        [Theory]
+        [InlineData("upload", "--not-an-option", "source")]
+        [InlineData("--not-an-option")]
+        public async Task Main_WritesOnlyTheMessageOfAnErrorInTheArgs(params string[] args)
+        {
+            // Action.
+            await Program.Main(args);
+
+            // Assert.
+            var writtenOutput = output.ToString() + error;
+            Assert.Contains("--not-an-option is not a valid option", writtenOutput);
+            Assert.DoesNotContain("   at ", writtenOutput);
+        }
+
+        // Helpers.
+        private static string FindRepositoryPath()
+        {
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "EthernaGatewayCli.sln")))
+                directory = directory.Parent;
+            return directory?.FullName ?? throw new InvalidOperationException("Can't find the repository");
+        }
+
+        /// <summary>
+        /// Run the program in its own process, the only way to read the exit code it gives to the shell
+        /// </summary>
+        private static async Task<int> RunProgramProcessAsync(params string[] args)
+        {
+            using var process = new Process();
+            process.StartInfo = new ProcessStartInfo(Environment.ProcessPath ?? "dotnet")
+            {
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
+            };
+            process.StartInfo.ArgumentList.Add(typeof(Program).Assembly.Location);
+            foreach (var arg in args)
+                process.StartInfo.ArgumentList.Add(arg);
+
+            process.Start();
+            await Task.WhenAll(
+                process.StandardOutput.ReadToEndAsync(),
+                process.StandardError.ReadToEndAsync());
+            await process.WaitForExitAsync();
+
+            return process.ExitCode;
+        }
+    }
+}

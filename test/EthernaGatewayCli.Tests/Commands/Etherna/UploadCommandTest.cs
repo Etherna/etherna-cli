@@ -1,0 +1,454 @@
+// Copyright 2024-present Etherna SA
+// This file is part of Etherna Gateway CLI.
+// 
+// Etherna Gateway CLI is free software: you can redistribute it and/or modify it under the terms of the
+// GNU Affero General Public License as published by the Free Software Foundation,
+// either version 3 of the License, or (at your option) any later version.
+// 
+// Etherna Gateway CLI is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU Affero General Public License for more details.
+// 
+// You should have received a copy of the GNU Affero General Public License along with Etherna Gateway CLI.
+// If not, see <https://www.gnu.org/licenses/>.
+
+using Etherna.CliHelper.Services;
+using Etherna.GatewayCli.Services;
+using Etherna.Sdk.Users.Gateway.Services;
+using Etherna.SwarmSdk.Models;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Etherna.GatewayCli.Commands.Etherna
+{
+    //the command still writes its retries on the console
+    [Collection(ConsoleCollection.Name)]
+    public sealed class UploadCommandTest : IDisposable
+    {
+        // Consts.
+        private const int BatchDepth = 20;
+        private const string BatchIdString = "f1e4ff753ea1cb923269ed0cda909d13a10d624719edf261e196584e9e764e50";
+        private const string FileContent = "hello swarm";
+
+        // Fields.
+        private readonly Mock<IAuthenticationService> authServiceMock = new();
+        private readonly PostageBatchId batchId = new(BatchIdString);
+        private readonly SwarmReference directoryReference =
+            new("2222222222222222222222222222222222222222222222222222222222222222");
+        private readonly SwarmReference fileReference =
+            new("1111111111111111111111111111111111111111111111111111111111111111");
+        private readonly Mock<IGatewayService> gatewayServiceMock = new();
+        private readonly Mock<IIoService> ioServiceMock = new();
+        private readonly Mock<IPostageBatchService> postageBatchServiceMock = new();
+        private readonly TempDirectory tempDirectory = new();
+        private readonly List<string> uploadedFileContents = [];
+
+        // Constructor and dispose.
+        public UploadCommandTest()
+        {
+            gatewayServiceMock
+                .Setup(g => g.UploadDirectoryAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<PostageBatchId>(),
+                    It.IsAny<ushort?>(),
+                    It.IsAny<bool?>(),
+                    It.IsAny<bool?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<RedundancyLevel>(),
+                    It.IsAny<CancellationToken>()))
+                .ReturnsAsync(directoryReference);
+            SetupUploadFile().ReturnsAsync((Stream content, PostageBatchId _, ushort? _, string? _, string? _, bool _,
+                bool? _, bool? _, string? _, string? _, RedundancyLevel _, CancellationToken _) =>
+            {
+                using var reader = new StreamReader(content, Encoding.UTF8, leaveOpen: true);
+                uploadedFileContents.Add(reader.ReadToEnd());
+                return fileReference;
+            });
+            postageBatchServiceMock
+                .Setup(p => p.CalculatePostageBatchDepthAsync(
+                    It.IsAny<string[]>(),
+                    It.IsAny<ushort>(),
+                    It.IsAny<RedundancyLevel>()))
+                .ReturnsAsync(BatchDepth);
+            postageBatchServiceMock
+                .Setup(p => p.GetUsablePostageBatchAsync(
+                    It.IsAny<int>(),
+                    It.IsAny<TimeSpan>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<PostageBatchId?>(),
+                    It.IsAny<string?>()))
+                .ReturnsAsync(batchId);
+        }
+
+        public void Dispose() => tempDirectory.Dispose();
+
+        // Tests.
+        [Fact]
+        public void CommandArgsHelpString_AsksOneOrMoreSources()
+        {
+            // Setup.
+            var command = BuildCommand();
+
+            // Assert.
+            Assert.Equal("SOURCE [SOURCE ...]", command.CommandArgsHelpString);
+            Assert.Equal("Upload files and directories to Swarm", command.Description);
+        }
+
+        [Fact]
+        public async Task RunAsync_AsksABatchForTheDepthRequiredByTheSources()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var directoryPath = await WriteSourceDirectoryAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([filePath, directoryPath]);
+
+            // Assert.
+            postageBatchServiceMock.Verify(
+                p => p.CalculatePostageBatchDepthAsync(
+                    new[] { filePath, directoryPath },
+                    0,
+                    RedundancyLevel.None),
+                Times.Once);
+            postageBatchServiceMock.Verify(
+                p => p.GetUsablePostageBatchAsync(
+                    BatchDepth,
+                    TimeSpan.FromDays(365),
+                    false,
+                    null,
+                    null),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_DoesNotFundTheTrafficWhenNotAsked()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([filePath]);
+
+            // Assert.
+            gatewayServiceMock.Verify(
+                g => g.FundResourceDownloadAsync(It.IsAny<SwarmReference>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public async Task RunAsync_FundsTheTrafficOfTheUploadedResource()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync(["-f", filePath]);
+
+            // Assert.
+            gatewayServiceMock.Verify(
+                g => g.FundResourceDownloadAsync(fileReference, It.IsAny<CancellationToken>()),
+                Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic funded"), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_PassesTheBatchToUse()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync(["--postage", BatchIdString, filePath]);
+
+            // Assert.
+            postageBatchServiceMock.Verify(
+                p => p.GetUsablePostageBatchAsync(
+                    BatchDepth,
+                    TimeSpan.FromDays(365),
+                    false,
+                    batchId,
+                    null),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_PassesTheOptionsToTheUpload()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var directoryPath = await WriteSourceDirectoryAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync(
+                ["-c", "3", "-r", "2", "--no-pin", "-A", "-l", "my-label", "-t", "30", filePath, directoryPath]);
+
+            // Assert.
+            postageBatchServiceMock.Verify(
+                p => p.CalculatePostageBatchDepthAsync(
+                    new[] { filePath, directoryPath },
+                    3,
+                    RedundancyLevel.Strong),
+                Times.Once);
+            postageBatchServiceMock.Verify(
+                p => p.GetUsablePostageBatchAsync(
+                    BatchDepth,
+                    TimeSpan.FromDays(30),
+                    true,
+                    null,
+                    "my-label"),
+                Times.Once);
+            gatewayServiceMock.Verify(
+                g => g.UploadFileAsync(
+                    It.IsAny<Stream>(),
+                    batchId,
+                    (ushort)3,
+                    "hello.txt",
+                    "text/plain",
+                    false,
+                    false,
+                    null,
+                    null,
+                    null,
+                    RedundancyLevel.Strong,
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+            gatewayServiceMock.Verify(
+                g => g.UploadDirectoryAsync(
+                    directoryPath,
+                    batchId,
+                    (ushort)3,
+                    false,
+                    null,
+                    null,
+                    null,
+                    RedundancyLevel.Strong,
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_ReportsAFailedFundingOfTheTraffic()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            gatewayServiceMock
+                .Setup(g => g.FundResourceDownloadAsync(It.IsAny<SwarmReference>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new HttpRequestException("gateway unavailable"));
+            var command = BuildCommand();
+
+            // Action.
+            await Record.ExceptionAsync(() => command.RunAsync(["-f", filePath]));
+
+            // Assert.
+            ioServiceMock.Verify(io => io.WriteErrorLine("Error funding resource traffic"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic funded"), Times.Never);
+        }
+
+        [Fact]
+        public async Task RunAsync_RetriesAFailedUpload()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var failures = 0;
+            SetupUploadFile().Returns(() => failures++ == 0
+                ? Task.FromException<SwarmReference>(new HttpRequestException("gateway unavailable"))
+                : Task.FromResult(fileReference));
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([filePath]);
+
+            // Assert.
+            VerifyUploadedFile(Times.Exactly(2));
+            ioServiceMock.Verify(io => io.WriteErrorLine($"Error uploading {filePath}"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"Reference: {fileReference}"), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_SignsInTheUser()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([filePath]);
+
+            // Assert.
+            authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_ThrowsWhenTheUploadKeepsFailing()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            SetupUploadFile().ThrowsAsync(new HttpRequestException("gateway unavailable"));
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAnyAsync<Exception>(() => command.RunAsync([filePath]));
+        }
+
+        [Fact]
+        public async Task RunAsync_ThrowsWithoutSources()
+        {
+            // Setup.
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["-A"]));
+            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+        }
+
+        [Fact]
+        public async Task RunAsync_UploadsADirectory()
+        {
+            // Setup.
+            var directoryPath = await WriteSourceDirectoryAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([directoryPath]);
+
+            // Assert.
+            gatewayServiceMock.Verify(
+                g => g.UploadDirectoryAsync(
+                    directoryPath,
+                    batchId,
+                    (ushort)0,
+                    true,
+                    null,
+                    null,
+                    null,
+                    RedundancyLevel.None,
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"Uploading {directoryPath}..."), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"Reference: {directoryReference}"), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_UploadsAFile()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([filePath]);
+
+            // Assert.
+            VerifyUploadedFile(Times.Once());
+            Assert.Equal([FileContent], uploadedFileContents);
+            ioServiceMock.Verify(io => io.WriteLine($"Uploading {filePath}..."), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"Reference: {fileReference}"), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_UploadsEverySource()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var directoryPath = await WriteSourceDirectoryAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([filePath, directoryPath]);
+
+            // Assert.
+            ioServiceMock.Verify(io => io.WriteLine($"Reference: {fileReference}"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"Reference: {directoryReference}"), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_WritesTheRetriesOnTheIoService()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var failures = 0;
+            SetupUploadFile().Returns(() => failures++ == 0
+                ? Task.FromException<SwarmReference>(new HttpRequestException("gateway unavailable"))
+                : Task.FromResult(fileReference));
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([filePath]);
+
+            // Assert.
+            ioServiceMock.Verify(io => io.WriteLine("Retry..."), Times.Once);
+        }
+
+        // Helpers.
+        private UploadCommand BuildCommand() =>
+            CommandFactory.Create<UploadCommand>(ioServiceMock.Object, services =>
+            {
+                services.AddSingleton(authServiceMock.Object);
+                services.AddSingleton<IFileService, FileService>();
+                services.AddSingleton(gatewayServiceMock.Object);
+                services.AddSingleton(postageBatchServiceMock.Object);
+            });
+
+        private Moq.Language.Flow.ISetup<IGatewayService, Task<SwarmReference>> SetupUploadFile() =>
+            gatewayServiceMock.Setup(g => g.UploadFileAsync(
+                It.IsAny<Stream>(),
+                It.IsAny<PostageBatchId>(),
+                It.IsAny<ushort?>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<bool?>(),
+                It.IsAny<bool?>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<RedundancyLevel>(),
+                It.IsAny<CancellationToken>()));
+
+        private void VerifyUploadedFile(Times times) =>
+            gatewayServiceMock.Verify(
+                g => g.UploadFileAsync(
+                    It.IsAny<Stream>(),
+                    batchId,
+                    (ushort)0,
+                    "hello.txt",
+                    "text/plain",
+                    false,
+                    true,
+                    null,
+                    null,
+                    null,
+                    RedundancyLevel.None,
+                    It.IsAny<CancellationToken>()),
+                times);
+
+        private async Task<string> WriteSourceDirectoryAsync()
+        {
+            var directoryPath = tempDirectory.GetPath("site");
+            Directory.CreateDirectory(directoryPath);
+            await File.WriteAllTextAsync(Path.Combine(directoryPath, "index.html"), "<html></html>");
+            return directoryPath;
+        }
+
+        private async Task<string> WriteSourceFileAsync()
+        {
+            var filePath = tempDirectory.GetPath("hello.txt");
+            await File.WriteAllTextAsync(filePath, FileContent);
+            return filePath;
+        }
+    }
+}
