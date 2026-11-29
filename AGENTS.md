@@ -19,7 +19,7 @@ The project takes a `FrameworkReference` to `Microsoft.AspNetCore.App` (needed b
 
 The **`Debug-DevEnv`** build configuration defines the `DEVENV` constant, which switches the `#if DEVENV` blocks in `Program.cs` to local dev services: SSO on `https://localhost:44379/`, gateway on `http://localhost:1633/`. Plain `Debug`/`Release` builds target the production Etherna endpoints from `EthernaUserClientsBuilder` defaults.
 
-`nuget.config` adds the `ethernaMyget` feed (https://www.myget.org/F/etherna/api/v3/index.json) next to nuget.org — prerelease dependencies like `Etherna.CliHelper` and `EthernaSdk.Users.Gateway` come from there. Versioning is automatic via **GitVersion** (`GitVersion.MsBuild`, plus SourceLink). CI (`.github/workflows/publish-stable.yml`): tags `v*.*.*` run `dotnet publish` over a matrix of runtime identifiers (linux/macos/windows × x86/x64/arm/arm64, framework-dependent and self-contained) and attach the archives to the GitHub release.
+`nuget.config` adds the `ethernaNuget` feed (https://nuget.etherna.io/v3/index.json, Etherna's own NuGet server) next to nuget.org — prerelease dependencies like `Etherna.CliHelper` and `EthernaSdk.Users.Gateway` come from there. Versioning is automatic via **GitVersion** (`GitVersion.MsBuild`, plus SourceLink). CI (`.github/workflows/publish-stable.yml`): tags `v*.*.*` run `dotnet publish` over a matrix of runtime identifiers (linux/macos/windows × x86/x64/arm/arm64, framework-dependent and self-contained) and attach the archives to the GitHub release.
 
 ## Architecture
 
