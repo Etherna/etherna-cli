@@ -92,6 +92,7 @@ namespace Etherna.GatewayCli
 
             // Assert.
             Assert.Contains("Usage:  etherna [OPTIONS] COMMAND", output.ToString());
+            Assert.DoesNotContain("Exception", output.ToString());
         }
 
         [Fact]

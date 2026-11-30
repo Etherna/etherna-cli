@@ -42,20 +42,15 @@ namespace Etherna.GatewayCli
              * evolution), and the gateway client registration can read its settings lazily (SDK).
              */
             var ethernaCommandOptions = new EthernaCommandOptions();
-            var tmpIoService = new ConsoleIoService();
-#pragma warning disable CA1031
             try
             {
-                if (args.Length != 1 || (args[0] != "-h" && args[0] != "--help"))
-                    ethernaCommandOptions.ParseArgs(args, tmpIoService);
+                ethernaCommandOptions.ParseArgs(args, new ConsoleIoService());
             }
-            catch (Exception e)
+            catch (ArgumentException)
             {
-                tmpIoService.WriteLine();
-                tmpIoService.WriteLine(e.ToString());
-                return;
+                //something else than a root option at the start of the args, like a help request:
+                //RunAsync parses the args again, and reports the real mistakes
             }
-#pragma warning restore CA1031
             /* END WORKAROUND
              ****/
 
