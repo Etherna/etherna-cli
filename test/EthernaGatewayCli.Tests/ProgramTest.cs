@@ -68,7 +68,7 @@ namespace Etherna.GatewayCli
             var exitCode = await RunProgramProcessAsync("upload", "--not-an-option", "source");
 
             // Assert.
-            Assert.NotEqual(0, exitCode);
+            Assert.Equal(1, exitCode);
         }
 
         [Fact]
@@ -132,9 +132,10 @@ namespace Etherna.GatewayCli
         public async Task Main_PrintsTheHelpOfEveryCommand(string[] args, string expectedUsage)
         {
             // Action.
-            await Program.Main(args);
+            var exitCode = await Program.Main(args);
 
             // Assert.
+            Assert.Equal(0, exitCode);
             Assert.Contains(expectedUsage, output.ToString());
             Assert.DoesNotContain("Exception", output.ToString());
             Assert.Equal("", error.ToString());
@@ -167,6 +168,19 @@ namespace Etherna.GatewayCli
             Assert.Contains("--depth has value in range [17, 47].", writtenOutput);
             Assert.EndsWith("Errors with command options", writtenOutput.Trim(), StringComparison.Ordinal);
             Assert.DoesNotContain("   at ", writtenOutput);
+        }
+
+        [Theory]
+        [InlineData("--not-an-option")]
+        [InlineData("upload", "--not-an-option", "source")]
+        [InlineData("postage", "create", "--depth", "16")]
+        public async Task Main_ReturnsAnErrorCodeWhenTheArgsAreNotValid(params string[] args)
+        {
+            // Action.
+            var exitCode = await Program.Main(args);
+
+            // Assert.
+            Assert.Equal(1, exitCode);
         }
 
         [Theory]
