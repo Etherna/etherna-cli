@@ -28,9 +28,11 @@ namespace Etherna.GatewayCli
     {
         // Consts.
         private static readonly string[] ApiScopes = ["userApi.gateway"];
+        private const int FailureExitCode = 1;
+        private const int SuccessExitCode = 0;
         
         // Methods.
-        public static async Task Main(string[] args)
+        public static async Task<int> Main(string[] args)
         {
             /****
              * WORKAROUND
@@ -114,16 +116,19 @@ namespace Etherna.GatewayCli
             try
             {
                 await ethernaCommand.RunAsync(args);
+                return SuccessExitCode;
             }
             catch (ArgumentException e)
             {
                 //a mistake in the args: its message is meant for the user
                 ioService.WriteErrorLine(e.Message);
+                return FailureExitCode;
             }
             catch (Exception e)
             {
                 ioService.WriteLine();
                 ioService.WriteLine(e.ToString());
+                return FailureExitCode;
             }
 #pragma warning restore CA1031
         }
