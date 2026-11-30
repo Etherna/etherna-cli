@@ -74,6 +74,21 @@ namespace Etherna.GatewayCli.Commands
         }
 
         [Fact]
+        public void ParseArgs_SetsTheApiKeyFilePath()
+        {
+            // Setup.
+            var options = new EthernaCommandOptions();
+
+            // Action.
+            var result = options.ParseArgs(["--api-key-file", "key.txt"], ioServiceMock.Object);
+
+            // Assert.
+            Assert.Equal(2, result);
+            Assert.Equal("key.txt", options.ApiKeyFilePath.Value);
+            Assert.Null(options.ApiKey.Value);
+        }
+
+        [Fact]
         public void ParseArgs_SetsTheBeeApi()
         {
             // Setup.
@@ -128,6 +143,7 @@ namespace Etherna.GatewayCli.Commands
             // Assert.
             Assert.Equal(0, result);
             Assert.Null(options.ApiKey.Value);
+            Assert.Null(options.ApiKeyFilePath.Value);
             Assert.Null(options.CustomGatewayUrl.Value);
             Assert.False(options.IgnoreUpdate.IsFound);
             Assert.False(options.UseBeeApi.IsFound);
@@ -136,6 +152,7 @@ namespace Etherna.GatewayCli.Commands
         [Theory]
         [InlineData("-k")]
         [InlineData("--api-key")]
+        [InlineData("--api-key-file")]
         [InlineData("--gateway-url")]
         public void ParseArgs_ThrowsWhenAnOptionHasNoValue(string option)
         {
@@ -144,6 +161,22 @@ namespace Etherna.GatewayCli.Commands
 
             // Assert.
             Assert.Throws<ArgumentException>(() => options.ParseArgs([option], ioServiceMock.Object));
+        }
+
+        [Theory]
+        [InlineData("-k, --api-key-file are mutual exclusive.", "-k", "id.secret", "--api-key-file", "key.txt")]
+        [InlineData("--api-key-file, --api-key are mutual exclusive.", "--api-key-file", "key.txt", "--api-key", "id.secret")]
+        public void ParseArgs_ThrowsWithBothTheApiKeyAndItsFile(string expectedError, params string[] args)
+        {
+            // Setup.
+            var options = new EthernaCommandOptions();
+
+            // Assert.
+            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(args, ioServiceMock.Object));
+            Assert.Equal("Errors with command options", exception.Message);
+            ioServiceMock.Verify(
+                io => io.WriteError(It.Is<string>(errors => errors.Contains(expectedError))),
+                Times.Once);
         }
 
         [Theory]

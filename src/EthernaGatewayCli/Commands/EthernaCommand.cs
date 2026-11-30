@@ -42,10 +42,11 @@ namespace Etherna.GatewayCli.Commands
             
             // Services are configured with the options preceding the first command.
             if (Options.ApiKey.Value != startupOptions.ApiKey.Value ||
+                Options.ApiKeyFilePath.Value != startupOptions.ApiKeyFilePath.Value ||
                 Options.CustomGatewayUrl.Value != startupOptions.CustomGatewayUrl.Value ||
                 Options.UseBeeApi.IsFound != startupOptions.UseBeeApi.IsFound)
                 throw new ArgumentException(
-                    "--api-key, --bee and --gateway-url are accepted only before the first command");
+                    "--api-key, --api-key-file, --bee and --gateway-url are accepted only before the first command");
             
             // Check for new versions.
             var newVersionAvailable = await appVersionService.CheckNewVersionAsync();
