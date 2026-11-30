@@ -29,6 +29,7 @@ namespace Etherna.GatewayCli.Commands
     public class EthernaCommandTest
     {
         // Fields.
+        private readonly Mock<IAppVersionService> appVersionServiceMock = new();
         private readonly Mock<IChunkService> chunkServiceMock = new();
         private readonly Mock<IFileService> fileServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
@@ -45,6 +46,34 @@ namespace Etherna.GatewayCli.Commands
             Assert.True(command.IsRootCommand);
             Assert.StartsWith("A CLI interface to the Etherna Gateway.", command.Description, StringComparison.Ordinal);
             Assert.Contains("https://github.com/Etherna/etherna-gateway-cli", command.Description);
+        }
+
+        [Fact]
+        public async Task RunAsync_ChecksTheNewVersionsOncePerRun()
+        {
+            // Setup.
+            string[] args = ["chunk", "create", "source"];
+            var command = BuildCommand(args);
+
+            // Action.
+            await Record.ExceptionAsync(() => command.RunAsync(args));
+
+            // Assert.
+            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Once);
+        }
+
+        [Theory]
+        [InlineData("-i", "chunk", "create", "source")]
+        [InlineData("--ignore-update", "chunk", "create", "source")]
+        [InlineData("chunk", "create", "-i", "source")]
+        public async Task RunAsync_GoesOnWithANewReleaseWhenUpdatesAreIgnored(params string[] args)
+        {
+            // Setup.
+            appVersionServiceMock.Setup(v => v.CheckNewVersionAsync()).ReturnsAsync(true);
+            var command = BuildCommand(args);
+
+            // Assert.
+            await AssertSubCommandRunAsync(command, args);
         }
 
         [Theory]
@@ -72,6 +101,34 @@ namespace Etherna.GatewayCli.Commands
                     help.Contains("  -i, --ignore-update         Ignore new versions of EthernaGatewayCli") &&
                     help.Contains("Run 'etherna COMMAND -h' or 'etherna COMMAND --help' for more information on a command."))),
                 Times.Once);
+            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Never);
+        }
+
+        [Fact]
+        public async Task RunAsync_RunsTheSubCommand()
+        {
+            // Setup.
+            string[] args = ["chunk", "create", "source"];
+            var command = BuildCommand(args);
+
+            // Assert.
+            await AssertSubCommandRunAsync(command, args);
+        }
+
+        [Fact]
+        public async Task RunAsync_StopsOnANewRelease()
+        {
+            // Setup.
+            appVersionServiceMock.Setup(v => v.CheckNewVersionAsync()).ReturnsAsync(true);
+            string[] args = ["chunk", "create", "source"];
+            var command = BuildCommand(args);
+
+            // Action.
+            //the sub command would throw: it asks for two args
+            await command.RunAsync(args);
+
+            // Assert.
+            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Once);
         }
 
         [Theory]
@@ -90,10 +147,20 @@ namespace Etherna.GatewayCli.Commands
             Assert.Equal(
                 "--api-key, --bee and --gateway-url are accepted only before the first command",
                 exception.Message);
+            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Never);
             chunkServiceMock.VerifyNoOtherCalls();
         }
 
         // Helpers.
+        /// <summary>
+        /// Assert the command reaches its sub command, which refuses the single arg it receives
+        /// </summary>
+        private static async Task AssertSubCommandRunAsync(EthernaCommand command, string[] args)
+        {
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args));
+            Assert.Equal("Create chunks require exactly 2 arguments", exception.Message);
+        }
+
         /// <summary>
         /// Build the command as the program does: with the root options read at the start of the args
         /// </summary>
@@ -111,6 +178,7 @@ namespace Etherna.GatewayCli.Commands
 
             var services = new ServiceCollection();
             services.AddSingleton(startupOptions);
+            services.AddSingleton(appVersionServiceMock.Object);
             services.AddSingleton(chunkServiceMock.Object);
             services.AddSingleton(fileServiceMock.Object);
             services.AddCliHelper<ConsoleIoService>()
