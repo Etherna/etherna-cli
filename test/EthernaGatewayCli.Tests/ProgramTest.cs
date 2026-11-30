@@ -165,6 +165,8 @@ namespace Etherna.GatewayCli
             var writtenOutput = output.ToString() + error;
             Assert.Contains("--amount, --ttl at least one is required.", writtenOutput);
             Assert.Contains("--depth has value in range [17, 47].", writtenOutput);
+            Assert.EndsWith("Errors with command options", writtenOutput.Trim(), StringComparison.Ordinal);
+            Assert.DoesNotContain("   at ", writtenOutput);
         }
 
         [Theory]
@@ -176,9 +178,7 @@ namespace Etherna.GatewayCli
             await Program.Main(args);
 
             // Assert.
-            var writtenOutput = output.ToString() + error;
-            Assert.Contains("--not-an-option is not a valid option", writtenOutput);
-            Assert.DoesNotContain("   at ", writtenOutput);
+            Assert.Equal("--not-an-option is not a valid option", (output.ToString() + error).Trim());
         }
 
         // Helpers.
