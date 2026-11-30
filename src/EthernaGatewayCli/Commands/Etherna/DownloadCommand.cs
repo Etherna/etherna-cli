@@ -17,7 +17,6 @@ using Etherna.GatewayCli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Models;
 using System;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -27,25 +26,22 @@ namespace Etherna.GatewayCli.Commands.Etherna
     internal sealed class DownloadCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService)
-        : CommandBase<DownloadCommandOptions>
+        : CommandBase
     {
         // Properties.
-        public override string CommandArgsHelpString => "RESOURCE";
+        public override DownloadCommandArguments Arguments { get; } = new();
         public override string Description => "Download a resource from Swarm";
+        public override DownloadCommandOptions Options { get; } = new();
 
         // Protected methods.
         protected override async Task ExecuteAsync(string[] commandArgs)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
-            // Parse args.
-            if (commandArgs.Length != 1)
-                throw new ArgumentException("Download requires exactly 1 argument");
-            if (!SwarmAddress.TryParse(commandArgs[0], CultureInfo.InvariantCulture, out var address))
-                throw new ArgumentException($"\"{commandArgs[0]}\" is not a valid Swarm address");
+            var address = Arguments.Resource.Value;
 
             // Authenticate user.
-            if (!Options.RunAnonymously)
+            if (!Options.RunAnonymously.IsFound)
                 await authService.SignInAsync();
 
             // Download resource.
@@ -59,9 +55,10 @@ namespace Etherna.GatewayCli.Commands.Etherna
                 fileName = address.Path.Split(SwarmAddress.Separator, StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ??
                     address.Reference.ToString();
 
-            var outputPath = Directory.Exists(Options.OutputPath)
-                ? Path.Combine(Options.OutputPath, fileName)
-                : Options.OutputPath;
+            var outputOption = Options.OutputPath.Value!;
+            var outputPath = Directory.Exists(outputOption)
+                ? Path.Combine(outputOption, fileName)
+                : outputOption;
             if (File.Exists(outputPath))
                 throw new InvalidOperationException($"Output file \"{outputPath}\" already exists");
 

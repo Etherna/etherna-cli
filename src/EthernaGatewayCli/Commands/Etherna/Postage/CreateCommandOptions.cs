@@ -15,36 +15,27 @@
 using Etherna.CliHelper.Commands.Models;
 using Etherna.CliHelper.Commands.Models.OptionRequirements;
 using Etherna.SwarmSdk.Models;
-using System;
 using System.Collections.Generic;
-using System.Globalization;
 
 namespace Etherna.GatewayCli.Commands.Etherna.Postage
 {
     internal sealed class CreateCommandOptions : CommandOptionsBase
     {
-        // Definitions.
-        public override IEnumerable<CommandOption> Definitions =>
-        [
-            new("-a", "--amount", "Specify the amount to use", args => Amount = BzzValue.TryParse(args[0], CultureInfo.InvariantCulture, out var amount) ? amount : throw new ArgumentException($"--amount takes a whole number of PLUR, not '{args[0]}'"), [typeof(long)]),
-            new("-d", "--depth", "Specify the postage batch depth", args => Depth = OptionArgParser.ParseInt32("--depth", args[0]), [typeof(int)]), 
-            new("-l", "--label", "Set a custom postage batch label", args => Label = args[0], [typeof(string)]),
-            new("-t", "--ttl", "Specify the time to live to obtain in days", args => Ttl = TimeSpan.FromDays(OptionArgParser.ParseInt32("--ttl", args[0])), [typeof(int)])
-        ];
+        // Options.
+        public CommandOption<long> AmountPlur { get; } = new("-a", "--amount", "Specify the amount to use");
+        public CommandOption<int> Depth { get; } = new("-d", "--depth", "Specify the postage batch depth");
+        public CommandOption<string> Label { get; } = new("-l", "--label", "Set a custom postage batch label");
+        public CommandOption<int> TtlDays { get; } = new("-t", "--ttl", "Specify the time to live to obtain in days");
+
+        // Requirements.
         public override IEnumerable<OptionRequirementBase> Requirements =>
         [
-            new ExclusiveOptionRequirement("--amount", "--ttl"),
-            new RequireOneOfOptionRequirement("--amount", "--ttl"),
-            new RequireOneOfOptionRequirement("--depth"),
-            new MinValueOptionRequirement("--amount", 1),
-            new RangeOptionRequirement("--depth", PostageBatch.MinDepth, PostageBatch.MaxDepth),
-            new MinValueOptionRequirement("--ttl", 1)
+            new ExclusiveOptionRequirement(AmountPlur, TtlDays),
+            new RequireOneOfOptionRequirement(AmountPlur, TtlDays),
+            new RequireOneOfOptionRequirement(Depth),
+            new MinValueOptionRequirement<long>(AmountPlur, 1),
+            new RangeOptionRequirement<int>(Depth, PostageBatch.MinDepth, PostageBatch.MaxDepth),
+            new MinValueOptionRequirement<int>(TtlDays, 1)
         ];
-
-        // Options.
-        public BzzValue? Amount { get; private set; }
-        public int Depth { get; private set; }
-        public string? Label { get; private set; }
-        public TimeSpan? Ttl { get; private set; }
     }
 }

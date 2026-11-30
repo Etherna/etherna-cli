@@ -37,7 +37,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([option], ioServiceMock.Object);
 
             // Assert.
-            Assert.True(options.RunAnonymously);
+            Assert.True(options.RunAnonymously.IsFound);
         }
 
         [Theory]
@@ -52,7 +52,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([option, "/my/output"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal("/my/output", options.OutputPath);
+            Assert.Equal("/my/output", options.OutputPath.Value);
         }
 
         [Fact]
@@ -65,8 +65,8 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(Environment.CurrentDirectory, options.OutputPath);
-            Assert.False(options.RunAnonymously);
+            Assert.Equal(Environment.CurrentDirectory, options.OutputPath.Value);
+            Assert.False(options.RunAnonymously.IsFound);
         }
 
         [Theory]

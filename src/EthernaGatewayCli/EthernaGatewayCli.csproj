@@ -38,7 +38,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Etherna.CliHelper" Version="0.2.0-alpha.34" />
+    <PackageReference Include="Etherna.CliHelper" Version="0.2.0-alpha.45" />
     <PackageReference Include="Etherna.Sdk.Users.Gateway" Version="0.4.0-alpha.287" />
     <PackageReference Include="GitVersion.MsBuild" Version="7.0.1">
       <PrivateAssets>all</PrivateAssets>

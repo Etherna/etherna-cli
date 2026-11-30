@@ -40,24 +40,20 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
         };
 
         // Properties.
+        public override InfoCommandArguments Arguments { get; } = new();
         public override string Description => "Get info about a postage batch";
-        public override string CommandArgsHelpString => "POSTAGE_ID";
         
         // Methods.
         protected override async Task ExecuteAsync(string[] commandArgs)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
-            // Parse args.
-            if (commandArgs.Length != 1)
-                throw new ArgumentException("Get postage batch info requires exactly 1 argument");
-
             // Get postage info.
             //the gateway gives it to anyone: no user is signed in
             PostageBatchResponse? postageBatchResponse = null;
             try
             {
-                postageBatchResponse = await gatewayService.GetPostageBatchAsync(commandArgs[0]);
+                postageBatchResponse = await gatewayService.GetPostageBatchAsync(Arguments.PostageId.Value);
             }
             catch (SwarmSdkApiException e) when (e.StatusCode == 404)
             { }

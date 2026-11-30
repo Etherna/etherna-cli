@@ -211,7 +211,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
 
             // Assert.
             var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"]));
-            Assert.Equal("\"not-a-reference\" is not a valid Swarm address", exception.Message);
+            Assert.Equal("download: 'not-a-reference' is not a valid swarmaddress for RESOURCE.", exception.Message);
             authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
         }
 

@@ -162,6 +162,18 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
         }
 
         [Fact]
+        public async Task RunAsync_ThrowsWithABatchIdNotValid()
+        {
+            // Setup.
+            var command = BuildCommand(gatewayServiceMock.Object);
+
+            // Assert.
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-batch-id"]));
+            Assert.Equal("info: 'not-a-batch-id' is not a valid postagebatchid for POSTAGE_ID.", exception.Message);
+            gatewayServiceMock.VerifyNoOtherCalls();
+        }
+
+        [Fact]
         public async Task RunAsync_ThrowsWithMoreThanOneBatchId()
         {
             // Setup.

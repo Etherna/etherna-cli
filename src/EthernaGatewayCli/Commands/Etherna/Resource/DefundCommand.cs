@@ -26,7 +26,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         : CommandBase
     {
         // Properties.
-        public override string CommandArgsHelpString => "RESOURCE_ID";
+        public override ResourceRefArguments Arguments { get; } = new();
         public override string Description => "Defund resource traffic to everyone";
 
         // Methods.
@@ -34,19 +34,16 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
-            // Parse args.
-            if (commandArgs.Length != 1)
-                throw new ArgumentException("Defund resource requires exactly 1 argument");
-            var resourceHash = commandArgs[0];
+            var resourceRef = Arguments.ResourceRef.Value;
 
             // Authenticate user.
             await authService.SignInAsync();
 
             // Defund resource traffic.
-            IoService.WriteLine($"Defunding traffic of resource {resourceHash}...");
+            IoService.WriteLine($"Defunding traffic of resource {resourceRef}...");
 
             //false when there is nothing to remove: the user is not funding the traffic of the resource
-            IoService.WriteLine(await gatewayService.DefundResourceDownloadAsync(resourceHash)
+            IoService.WriteLine(await gatewayService.DefundResourceDownloadAsync(resourceRef)
                 ? "Resource traffic defunded"
                 : "Resource traffic was not funded by the user");
         }

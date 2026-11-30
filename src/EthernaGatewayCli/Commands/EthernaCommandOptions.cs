@@ -14,28 +14,21 @@
 
 using Etherna.CliHelper.Commands.Models;
 using System;
-using System.Collections.Generic;
 
 namespace Etherna.GatewayCli.Commands
 {
     internal sealed class EthernaCommandOptions : CommandOptionsBase
     {
-        // Definitions.
-        public override IEnumerable<CommandOption> Definitions =>
-        [
-            new("-k", "--api-key", "Api Key (optional)", args => ApiKey = args[0], [typeof(string)]),
-            new(null, "--bee", "Use bee API", _ => UseBeeApi = true),
-            new(null,"--gateway-url", "Custom gateway url", args => CustomGatewayUrl =
-                Uri.TryCreate(args[0], UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps)
-                    ? args[0]
-                    : throw new ArgumentException($"--gateway-url takes an absolute http or https url, not '{args[0]}'"), [typeof(string)]),
-            new("-i", "--ignore-update", "Ignore new versions of EthernaGatewayCli", _ => IgnoreUpdate = true)
-        ];
-        
         // Options.
-        public string? ApiKey { get; private set; }
-        public string? CustomGatewayUrl { get; private set; }
-        public bool IgnoreUpdate{ get; private set; }
-        public bool UseBeeApi { get; private set; }
+        public CommandOption<string> ApiKey { get; } = new("-k", "--api-key", "Api Key (optional)");
+        public CommandOption UseBeeApi { get; } = new(null, "--bee", "Use bee API");
+        public CommandConvertedOption<string> CustomGatewayUrl { get; } = new(null, "--gateway-url", "Custom gateway url", ConvertGatewayUrl);
+        public CommandOption IgnoreUpdate { get; } = new("-i", "--ignore-update", "Ignore new versions of EthernaGatewayCli");
+
+        // Helpers.
+        private static string ConvertGatewayUrl(string value) =>
+            Uri.TryCreate(value, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps)
+                ? value
+                : throw new ArgumentException($"'{value}' is not an absolute http or https url for --gateway-url.");
     }
 }

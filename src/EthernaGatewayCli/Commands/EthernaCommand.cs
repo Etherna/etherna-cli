@@ -22,7 +22,7 @@ namespace Etherna.GatewayCli.Commands
     internal sealed class EthernaCommand(
         IAppVersionService appVersionService,
         EthernaCommandOptions startupOptions)
-        : CommandBase<EthernaCommandOptions>
+        : CommandBase
     {
         // Properties.
         public override string Description => 
@@ -33,6 +33,7 @@ namespace Etherna.GatewayCli.Commands
                 You can find source code at: https://github.com/Etherna/etherna-gateway-cli
             """;
         public override bool IsRootCommand => true;
+        public override EthernaCommandOptions Options { get; } = new();
         
         // Protected methods.
         protected override async Task ExecuteAsync(string[] commandArgs)
@@ -40,15 +41,15 @@ namespace Etherna.GatewayCli.Commands
             ArgumentNullException.ThrowIfNull(commandArgs);
             
             // Services are configured with the options preceding the first command.
-            if (Options.ApiKey != startupOptions.ApiKey ||
-                Options.CustomGatewayUrl != startupOptions.CustomGatewayUrl ||
-                Options.UseBeeApi != startupOptions.UseBeeApi)
+            if (Options.ApiKey.Value != startupOptions.ApiKey.Value ||
+                Options.CustomGatewayUrl.Value != startupOptions.CustomGatewayUrl.Value ||
+                Options.UseBeeApi.IsFound != startupOptions.UseBeeApi.IsFound)
                 throw new ArgumentException(
                     "--api-key, --bee and --gateway-url are accepted only before the first command");
             
             // Check for new versions.
             var newVersionAvailable = await appVersionService.CheckNewVersionAsync();
-            if (newVersionAvailable && !Options.IgnoreUpdate)
+            if (newVersionAvailable && !Options.IgnoreUpdate.IsFound)
                 return;
             
             await ExecuteSubCommandAsync(commandArgs);

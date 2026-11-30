@@ -37,8 +37,8 @@ namespace Etherna.GatewayCli.Commands
             options.ParseArgs(args, ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal("my-key", options.ApiKey);
-            Assert.True(options.IgnoreUpdate);
+            Assert.Equal("my-key", options.ApiKey.Value);
+            Assert.True(options.IgnoreUpdate.IsFound);
         }
 
         [Fact]
@@ -52,9 +52,9 @@ namespace Etherna.GatewayCli.Commands
 
             // Assert.
             Assert.Equal(1, result);
-            Assert.True(options.IgnoreUpdate);
-            Assert.Null(options.ApiKey);
-            Assert.False(options.UseBeeApi);
+            Assert.True(options.IgnoreUpdate.IsFound);
+            Assert.Null(options.ApiKey.Value);
+            Assert.False(options.UseBeeApi.IsFound);
         }
 
         [Theory]
@@ -70,7 +70,7 @@ namespace Etherna.GatewayCli.Commands
 
             // Assert.
             Assert.Equal(2, result);
-            Assert.Equal("my-key", options.ApiKey);
+            Assert.Equal("my-key", options.ApiKey.Value);
         }
 
         [Fact]
@@ -83,7 +83,7 @@ namespace Etherna.GatewayCli.Commands
             options.ParseArgs(["--bee"], ioServiceMock.Object);
 
             // Assert.
-            Assert.True(options.UseBeeApi);
+            Assert.True(options.UseBeeApi.IsFound);
         }
 
         [Theory]
@@ -98,7 +98,7 @@ namespace Etherna.GatewayCli.Commands
             options.ParseArgs(["--gateway-url", gatewayUrl], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(gatewayUrl, options.CustomGatewayUrl);
+            Assert.Equal(gatewayUrl, options.CustomGatewayUrl.Value);
         }
 
         [Theory]
@@ -113,7 +113,7 @@ namespace Etherna.GatewayCli.Commands
             options.ParseArgs([option], ioServiceMock.Object);
 
             // Assert.
-            Assert.True(options.IgnoreUpdate);
+            Assert.True(options.IgnoreUpdate.IsFound);
         }
 
         [Fact]
@@ -127,10 +127,10 @@ namespace Etherna.GatewayCli.Commands
 
             // Assert.
             Assert.Equal(0, result);
-            Assert.Null(options.ApiKey);
-            Assert.Null(options.CustomGatewayUrl);
-            Assert.False(options.IgnoreUpdate);
-            Assert.False(options.UseBeeApi);
+            Assert.Null(options.ApiKey.Value);
+            Assert.Null(options.CustomGatewayUrl.Value);
+            Assert.False(options.IgnoreUpdate.IsFound);
+            Assert.False(options.UseBeeApi.IsFound);
         }
 
         [Theory]
@@ -160,9 +160,9 @@ namespace Etherna.GatewayCli.Commands
             var exception = Assert.Throws<ArgumentException>(
                 () => options.ParseArgs(["--gateway-url", gatewayUrl], ioServiceMock.Object));
             Assert.Equal(
-                $"--gateway-url takes an absolute http or https url, not '{gatewayUrl}'",
+                $"'{gatewayUrl}' is not an absolute http or https url for --gateway-url.",
                 exception.Message);
-            Assert.Null(options.CustomGatewayUrl);
+            Assert.Null(options.CustomGatewayUrl.Value);
         }
 
         [Theory]

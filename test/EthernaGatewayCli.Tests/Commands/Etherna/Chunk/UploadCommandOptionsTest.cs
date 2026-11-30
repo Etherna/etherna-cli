@@ -40,7 +40,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             options.ParseArgs([option], ioServiceMock.Object);
 
             // Assert.
-            Assert.True(options.NewPostageAutoPurchase);
+            Assert.True(options.NewPostageAutoPurchase.IsFound);
         }
 
         [Theory]
@@ -55,7 +55,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             options.ParseArgs([option, "my-label"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal("my-label", options.NewPostageLabel);
+            Assert.Equal("my-label", options.NewPostageLabel.Value);
         }
 
         [Fact]
@@ -68,7 +68,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             options.ParseArgs(["--postage", PostageBatchId], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(PostageBatchId, options.UsePostageBatchId);
+            Assert.Equal(PostageBatchId, options.UsePostageBatchId.Value.ToString());
         }
 
         [Theory]
@@ -83,7 +83,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             options.ParseArgs([option, "30"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(TimeSpan.FromDays(30), options.NewPostageTtl);
+            Assert.Equal(30, options.NewPostageTtlDays.Value);
         }
 
         [Fact]
@@ -96,10 +96,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             options.ParseArgs([], ioServiceMock.Object);
 
             // Assert.
-            Assert.False(options.NewPostageAutoPurchase);
-            Assert.Null(options.NewPostageLabel);
-            Assert.Equal(TimeSpan.FromDays(365), options.NewPostageTtl);
-            Assert.Null(options.UsePostageBatchId);
+            Assert.False(options.NewPostageAutoPurchase.IsFound);
+            Assert.Null(options.NewPostageLabel.Value);
+            Assert.Equal(365, options.NewPostageTtlDays.Value);
+            Assert.False(options.UsePostageBatchId.IsFound);
         }
 
         [Theory]
@@ -113,7 +113,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             // Assert.
             var exception = Assert.Throws<ArgumentException>(
                 () => options.ParseArgs(["-t", ttl], ioServiceMock.Object));
-            Assert.Equal($"--ttl takes a whole number, not '{ttl}'", exception.Message);
+            Assert.Equal($"'{ttl}' is not a valid int32 for -t.", exception.Message);
         }
 
         [Theory]

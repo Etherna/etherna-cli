@@ -21,6 +21,7 @@ using Etherna.SwarmSdk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -52,7 +53,7 @@ namespace Etherna.GatewayCli.Commands
         public async Task RunAsync_ChecksTheNewVersionsOncePerRun()
         {
             // Setup.
-            string[] args = ["chunk", "create", "source"];
+            string[] args = ["chunk", "create", "missing-source", "chunks"];
             var command = BuildCommand(args);
 
             // Action.
@@ -63,9 +64,9 @@ namespace Etherna.GatewayCli.Commands
         }
 
         [Theory]
-        [InlineData("-i", "chunk", "create", "source")]
-        [InlineData("--ignore-update", "chunk", "create", "source")]
-        [InlineData("chunk", "create", "-i", "source")]
+        [InlineData("-i", "chunk", "create", "missing-source", "chunks")]
+        [InlineData("--ignore-update", "chunk", "create", "missing-source", "chunks")]
+        [InlineData("chunk", "create", "-i", "missing-source", "chunks")]
         public async Task RunAsync_GoesOnWithANewReleaseWhenUpdatesAreIgnored(params string[] args)
         {
             // Setup.
@@ -108,7 +109,7 @@ namespace Etherna.GatewayCli.Commands
         public async Task RunAsync_RunsTheSubCommand()
         {
             // Setup.
-            string[] args = ["chunk", "create", "source"];
+            string[] args = ["chunk", "create", "missing-source", "chunks"];
             var command = BuildCommand(args);
 
             // Assert.
@@ -120,11 +121,11 @@ namespace Etherna.GatewayCli.Commands
         {
             // Setup.
             appVersionServiceMock.Setup(v => v.CheckNewVersionAsync()).ReturnsAsync(true);
-            string[] args = ["chunk", "create", "source"];
+            string[] args = ["chunk", "create", "missing-source", "chunks"];
             var command = BuildCommand(args);
 
             // Action.
-            //the sub command would throw: it asks for two args
+            //the sub command would throw: it doesn't find its source
             await command.RunAsync(args);
 
             // Assert.
@@ -153,12 +154,12 @@ namespace Etherna.GatewayCli.Commands
 
         // Helpers.
         /// <summary>
-        /// Assert the command reaches its sub command, which refuses the single arg it receives
+        /// Assert the command reaches its sub command, which doesn't find the source it receives
         /// </summary>
         private static async Task AssertSubCommandRunAsync(EthernaCommand command, string[] args)
         {
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args));
-            Assert.Equal("Create chunks require exactly 2 arguments", exception.Message);
+            var exception = await Assert.ThrowsAsync<FileNotFoundException>(() => command.RunAsync(args));
+            Assert.Equal("Source path does not exist", exception.Message);
         }
 
         /// <summary>

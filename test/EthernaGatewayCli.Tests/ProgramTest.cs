@@ -125,11 +125,11 @@ namespace Etherna.GatewayCli
         [InlineData(new[] { "postage", "create" }, "Usage:  etherna postage create OPTIONS")]
         [InlineData(new[] { "postage", "info" }, "Usage:  etherna postage info [OPTIONS] POSTAGE_ID")]
         [InlineData(new[] { "resource" }, "Usage:  etherna resource [OPTIONS] COMMAND")]
-        [InlineData(new[] { "resource", "defund" }, "Usage:  etherna resource defund [OPTIONS] RESOURCE_ID")]
-        [InlineData(new[] { "resource", "fund" }, "Usage:  etherna resource fund [OPTIONS] RESOURCE_ID")]
+        [InlineData(new[] { "resource", "defund" }, "Usage:  etherna resource defund [OPTIONS] RESOURCE_REF")]
+        [InlineData(new[] { "resource", "fund" }, "Usage:  etherna resource fund [OPTIONS] RESOURCE_REF")]
         [InlineData(new[] { "resource", "list", "--help" }, "Usage:  etherna resource list [OPTIONS]")]
-        [InlineData(new[] { "resource", "pin" }, "Usage:  etherna resource pin [OPTIONS] RESOURCE_ID")]
-        [InlineData(new[] { "resource", "unpin" }, "Usage:  etherna resource unpin [OPTIONS] RESOURCE_ID")]
+        [InlineData(new[] { "resource", "pin" }, "Usage:  etherna resource pin [OPTIONS] RESOURCE_REF")]
+        [InlineData(new[] { "resource", "unpin" }, "Usage:  etherna resource unpin [OPTIONS] RESOURCE_REF")]
         [InlineData(new[] { "upload" }, "Usage:  etherna upload [OPTIONS] SOURCE [SOURCE ...]")]
         public async Task Main_PrintsTheHelpOfEveryCommand(string[] args, string expectedUsage)
         {
@@ -154,7 +154,7 @@ namespace Etherna.GatewayCli
             Assert.Null(exception);
             Assert.DoesNotContain("Usage:", output.ToString());
             Assert.Contains(
-                "--gateway-url takes an absolute http or https url, not 'not a url'",
+                "etherna: 'not a url' is not an absolute http or https url for --gateway-url.",
                 output.ToString() + error);
         }
 
@@ -186,15 +186,17 @@ namespace Etherna.GatewayCli
         }
 
         [Theory]
-        [InlineData("upload", "--not-an-option", "source")]
-        [InlineData("--not-an-option")]
-        public async Task Main_WritesOnlyTheMessageOfAnErrorInTheArgs(params string[] args)
+        [InlineData("etherna upload: '--not-an-option' is not a valid option.", "upload", "--not-an-option", "source")]
+        [InlineData("etherna: '--not-an-option' is not a valid option.", "--not-an-option")]
+        public async Task Main_WritesOnlyTheMessageOfAnErrorInTheArgs(string expectedMessage, params string[] args)
         {
             // Action.
             await Program.Main(args);
 
             // Assert.
-            Assert.Equal("--not-an-option is not a valid option", (output.ToString() + error).Trim());
+            //on the standard error, which leaves the output to the data
+            Assert.Equal(expectedMessage, error.ToString().Trim());
+            Assert.Equal("", output.ToString());
         }
 
         // Helpers.

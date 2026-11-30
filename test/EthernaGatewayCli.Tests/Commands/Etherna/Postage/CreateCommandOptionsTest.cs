@@ -38,8 +38,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             options.ParseArgs([option, "414720000", "-d", "20"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(BzzValue.FromPlurString("414720000"), options.Amount);
-            Assert.Null(options.Ttl);
+            Assert.Equal(414720000, options.AmountPlur.Value);
+            Assert.False(options.TtlDays.IsFound);
         }
 
         [Theory]
@@ -54,7 +54,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             options.ParseArgs(["-a", "414720000", option, "20"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(20, options.Depth);
+            Assert.Equal(20, options.Depth.Value);
         }
 
         [Theory]
@@ -69,7 +69,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             options.ParseArgs(["-a", "414720000", "-d", "20", option, "my-label"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal("my-label", options.Label);
+            Assert.Equal("my-label", options.Label.Value);
         }
 
         [Theory]
@@ -84,8 +84,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             options.ParseArgs([option, "30", "-d", "20"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(TimeSpan.FromDays(30), options.Ttl);
-            Assert.Null(options.Amount);
+            Assert.Equal(30, options.TtlDays.Value);
+            Assert.False(options.AmountPlur.IsFound);
         }
 
         [Fact]
@@ -98,14 +98,14 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             options.ParseArgs(["-a", "414720000", "-d", "20"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Null(options.Label);
+            Assert.Null(options.Label.Value);
         }
 
         [Theory]
-        [InlineData("--amount takes a whole number of PLUR, not 'a-lot'", "-a", "a-lot", "-d", "20")]
-        [InlineData("--amount takes a whole number of PLUR, not '1.5'", "-a", "1.5", "-d", "20")]
-        [InlineData("--depth takes a whole number, not 'deep'", "-a", "414720000", "-d", "deep")]
-        [InlineData("--ttl takes a whole number, not 'one-year'", "-t", "one-year", "-d", "20")]
+        [InlineData("'a-lot' is not a valid int64 for -a.", "-a", "a-lot", "-d", "20")]
+        [InlineData("'1.5' is not a valid int64 for -a.", "-a", "1.5", "-d", "20")]
+        [InlineData("'deep' is not a valid int32 for -d.", "-a", "414720000", "-d", "deep")]
+        [InlineData("'one-year' is not a valid int32 for -t.", "-t", "one-year", "-d", "20")]
         public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string expectedMessage, params string[] args)
         {
             // Setup.

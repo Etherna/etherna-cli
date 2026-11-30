@@ -24,10 +24,11 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
     internal sealed class CreateCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService)
-        : CommandBase<CreateCommandOptions>
+        : CommandBase
     {
         // Properties.
         public override string Description => "Create a new postage batch";
+        public override CreateCommandOptions Options { get; } = new();
         
         // Methods.
         protected override async Task ExecuteAsync(string[] commandArgs)
@@ -43,18 +44,18 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             
             // Create postage.
             BzzValue amount;
-            if (Options.Amount.HasValue) amount = Options.Amount.Value;
-            else if (Options.Ttl.HasValue)
+            if (Options.AmountPlur.IsFound) amount = BzzValue.FromPlurDecimal(Options.AmountPlur.Value);
+            else if (Options.TtlDays.IsFound)
             {
                 var chainState = await gatewayService.GetChainStateAsync();
-                amount = PostageBatch.CalculateAmount(chainState.CurrentPrice, Options.Ttl.Value);
+                amount = PostageBatch.CalculateAmount(chainState.CurrentPrice, TimeSpan.FromDays(Options.TtlDays.Value));
             }
             else throw new InvalidOperationException("Amount or TTL are required");
             
             var (batchId, _) = await gatewayService.BuyPostageBatchAsync(
                 amount,
-                Options.Depth,
-                Options.Label,
+                Options.Depth.Value,
+                Options.Label.Value,
                 onWaitingBatchCreation: () => IoService.Write("Waiting for batch created... (it may take a while)"),
                 onBatchCreated: _ => IoService.WriteLine(". Done"),
                 onWaitingBatchUsable: () => IoService.Write("Waiting for batch being usable... (it may take a while)"),

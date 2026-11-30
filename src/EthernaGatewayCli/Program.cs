@@ -63,7 +63,7 @@ namespace Etherna.GatewayCli
             services.AddCoreServices();
             services.AddSingleton(new AuthenticationServiceOptions
             {
-                ApiKey = ethernaCommandOptions.ApiKey
+                ApiKey = ethernaCommandOptions.ApiKey.Value
             });
             services.AddSingleton(ethernaCommandOptions);
             services.AddCliHelper<ConsoleIoService>()
@@ -100,11 +100,11 @@ namespace Etherna.GatewayCli
                     c.Timeout = TimeSpan.FromMinutes(30);
                 });
             ethernaClientsBuilder.AddEthernaGatewayClient(
-                apiCompatibility: ethernaCommandOptions.UseBeeApi ? SwarmClients.Bee : SwarmClients.Beehive,
+                apiCompatibility: ethernaCommandOptions.UseBeeApi.IsFound ? SwarmClients.Bee : SwarmClients.Beehive,
 #if DEVENV
-                gatewayBaseUrl: ethernaCommandOptions.CustomGatewayUrl ?? "http://localhost:1633/"
+                gatewayBaseUrl: ethernaCommandOptions.CustomGatewayUrl.Value ?? "http://localhost:1633/"
 #else
-                gatewayBaseUrl: ethernaCommandOptions.CustomGatewayUrl ?? EthernaUserClientsBuilder.DefaultGatewayUrl
+                gatewayBaseUrl: ethernaCommandOptions.CustomGatewayUrl.Value ?? EthernaUserClientsBuilder.DefaultGatewayUrl
 #endif
                 );
 

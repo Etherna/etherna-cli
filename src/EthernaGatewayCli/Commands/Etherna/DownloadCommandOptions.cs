@@ -14,21 +14,13 @@
 
 using Etherna.CliHelper.Commands.Models;
 using System;
-using System.Collections.Generic;
 
 namespace Etherna.GatewayCli.Commands.Etherna
 {
     internal sealed class DownloadCommandOptions : CommandOptionsBase
     {
-        // Definitions.
-        public override IEnumerable<CommandOption> Definitions =>
-        [
-            new("-a", "--anon", "Download resource anonymously", _ => RunAnonymously = true),
-            new("-o", "--output", "Resource output path. Default: current directory", args => OutputPath = args[0], [typeof(string)])
-        ];
-        
         // Options.
-        public string OutputPath { get; private set; } = Environment.CurrentDirectory;
-        public bool RunAnonymously { get; private set; }
+        public CommandOption RunAnonymously { get; } = new("-a", "--anon", "Download resource anonymously");
+        public CommandOption<string> OutputPath { get; } = new("-o", "--output", "Resource output path. Default: current directory", Environment.CurrentDirectory);
     }
 }

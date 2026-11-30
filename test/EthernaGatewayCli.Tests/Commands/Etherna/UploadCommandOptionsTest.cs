@@ -41,7 +41,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([option], ioServiceMock.Object);
 
             // Assert.
-            Assert.True(options.NewPostageAutoPurchase);
+            Assert.True(options.NewPostageAutoPurchase.IsFound);
         }
 
         [Theory]
@@ -56,7 +56,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([option, "100"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(100, options.CompactLevel);
+            Assert.Equal(100, options.CompactLevel.Value);
         }
 
         [Theory]
@@ -71,7 +71,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([option], ioServiceMock.Object);
 
             // Assert.
-            Assert.True(options.OfferDownload);
+            Assert.True(options.OfferDownload.IsFound);
         }
 
         [Theory]
@@ -86,7 +86,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([option, "my-label"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal("my-label", options.NewPostageLabel);
+            Assert.Equal("my-label", options.NewPostageLabel.Value);
         }
 
         [Fact]
@@ -99,7 +99,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs(["--no-pin"], ioServiceMock.Object);
 
             // Assert.
-            Assert.False(options.PinResource);
+            Assert.True(options.NoPin.IsFound);
         }
 
         [Fact]
@@ -112,7 +112,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs(["--postage", PostageBatchId], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(PostageBatchId, options.UsePostageBatchId);
+            Assert.Equal(PostageBatchId, options.UsePostageBatchId.Value.ToString());
         }
 
         [Theory]
@@ -121,6 +121,8 @@ namespace Etherna.GatewayCli.Commands.Etherna
         [InlineData("-r", "2", RedundancyLevel.Strong)]
         [InlineData("-r", "3", RedundancyLevel.Insane)]
         [InlineData("--redundancy-level", "4", RedundancyLevel.Paranoid)]
+        [InlineData("-r", "strong", RedundancyLevel.Strong)]
+        [InlineData("-r", "Paranoid", RedundancyLevel.Paranoid)]
         public void ParseArgs_SetsTheRedundancyLevel(string option, string value, RedundancyLevel expected)
         {
             // Setup.
@@ -130,7 +132,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([option, value], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(expected, options.RedundancyLevel);
+            Assert.Equal(expected, options.RedundancyLevel.Value);
         }
 
         [Theory]
@@ -145,7 +147,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([option, "30"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(TimeSpan.FromDays(30), options.NewPostageTtl);
+            Assert.Equal(30, options.NewPostageTtlDays.Value);
         }
 
         [Fact]
@@ -158,24 +160,26 @@ namespace Etherna.GatewayCli.Commands.Etherna
             options.ParseArgs([], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal(0, options.CompactLevel);
-            Assert.False(options.NewPostageAutoPurchase);
-            Assert.Null(options.NewPostageLabel);
-            Assert.Equal(TimeSpan.FromDays(365), options.NewPostageTtl);
-            Assert.False(options.OfferDownload);
-            Assert.True(options.PinResource);
-            Assert.Equal(RedundancyLevel.None, options.RedundancyLevel);
-            Assert.Null(options.UsePostageBatchId);
+            Assert.Equal(0, options.CompactLevel.Value);
+            Assert.False(options.NewPostageAutoPurchase.IsFound);
+            Assert.Null(options.NewPostageLabel.Value);
+            Assert.Equal(365, options.NewPostageTtlDays.Value);
+            Assert.False(options.NoPin.IsFound);
+            Assert.False(options.OfferDownload.IsFound);
+            Assert.Equal(RedundancyLevel.None, options.RedundancyLevel.Value);
+            Assert.False(options.UsePostageBatchId.IsFound);
         }
 
         [Theory]
-        [InlineData("-c", "many", "--compact-level")]
-        [InlineData("-c", "-1", "--compact-level")]
-        [InlineData("-c", "65536", "--compact-level")]
-        [InlineData("-r", "strong", "--redundancy-level")]
-        [InlineData("-t", "one-year", "--ttl")]
-        [InlineData("-t", "1.5", "--ttl")]
-        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string option, string value, string optionName)
+        [InlineData("-c", "many", "uint16")]
+        [InlineData("-c", "-1", "uint16")]
+        [InlineData("-c", "65536", "uint16")]
+        [InlineData("--postage", "not-a-batch-id", "postagebatchid")]
+        [InlineData("-r", "extreme", "redundancylevel")]
+        [InlineData("-r", "5", "redundancylevel")]
+        [InlineData("-t", "one-year", "int32")]
+        [InlineData("-t", "1.5", "int32")]
+        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string option, string value, string typeName)
         {
             // Setup.
             var options = new UploadCommandOptions();
@@ -183,8 +187,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
             // Assert.
             var exception = Assert.Throws<ArgumentException>(
                 () => options.ParseArgs([option, value], ioServiceMock.Object));
-            Assert.StartsWith(optionName + " takes a whole number", exception.Message, StringComparison.Ordinal);
-            Assert.EndsWith($"not '{value}'", exception.Message, StringComparison.Ordinal);
+            Assert.Equal($"'{value}' is not a valid {typeName} for {option}.", exception.Message);
         }
 
         [Theory]
@@ -198,17 +201,6 @@ namespace Etherna.GatewayCli.Commands.Etherna
             // Assert.
             Assert.Throws<ArgumentException>(() => options.ParseArgs(["--ttl", ttl], ioServiceMock.Object));
             ioServiceMock.Verify(io => io.WriteError(It.Is<string>(e => e.Contains("--ttl has min value 1."))), Times.Once);
-        }
-
-        [Fact]
-        public void ParseArgs_ThrowsWithARedundancyLevelOverParanoid()
-        {
-            // Setup.
-            var options = new UploadCommandOptions();
-
-            // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["-r", "5"], ioServiceMock.Object));
-            ioServiceMock.Verify(io => io.WriteError(It.Is<string>(e => e.Contains("has max value 4"))), Times.Once);
         }
 
         [Theory]

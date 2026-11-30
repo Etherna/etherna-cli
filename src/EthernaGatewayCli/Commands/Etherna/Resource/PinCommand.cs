@@ -26,7 +26,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         : CommandBase
     {
         // Properties.
-        public override string CommandArgsHelpString => "RESOURCE_ID";
+        public override ResourceRefArguments Arguments { get; } = new();
         public override string Description => "Pin resource on gateway";
 
         // Methods.
@@ -34,21 +34,18 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
-            // Parse args.
-            if (commandArgs.Length != 1)
-                throw new ArgumentException("Pin resource requires exactly 1 argument");
-            var resourceHash = commandArgs[0];
+            var resourceRef = Arguments.ResourceRef.Value;
 
             // Authenticate user.
             await authService.SignInAsync();
 
             // Pin resource.
-            IoService.WriteLine($"Pinning resource {resourceHash}...");
+            IoService.WriteLine($"Pinning resource {resourceRef}...");
 
             //false when the gateway doesn't find the resource
-            if (!await gatewayService.CreatePinAsync(resourceHash))
+            if (!await gatewayService.CreatePinAsync(resourceRef))
                 throw new InvalidOperationException(
-                    $"Can't pin resource {resourceHash}: the gateway doesn't find it");
+                    $"Can't pin resource {resourceRef}: the gateway doesn't find it");
 
             IoService.WriteLine("Resource pinned");
         }

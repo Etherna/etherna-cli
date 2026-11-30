@@ -58,7 +58,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Assert.
-            Assert.Equal("RESOURCE_ID", command.CommandArgsHelpString);
+            Assert.Equal("RESOURCE_REF", command.CommandArgsHelpString);
             Assert.Equal("Pin resource on gateway", command.Description);
         }
 
@@ -130,6 +130,18 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
             var exception = await Assert.ThrowsAsync<HttpRequestException>(() => command.RunAsync([ReferenceString]));
             Assert.Equal("gateway unavailable", exception.Message);
             ioServiceMock.Verify(io => io.WriteLine("Resource pinned"), Times.Never);
+        }
+
+        [Fact]
+        public async Task RunAsync_ThrowsWithAResourceNotValid()
+        {
+            // Setup.
+            var command = BuildCommand();
+
+            // Assert.
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"]));
+            Assert.Equal("pin: 'not-a-reference' is not a valid swarmreference for RESOURCE_REF.", exception.Message);
+            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
         }
 
         [Fact]

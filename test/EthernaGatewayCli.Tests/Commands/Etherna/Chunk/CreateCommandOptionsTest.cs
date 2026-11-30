@@ -35,7 +35,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             options.ParseArgs(["--index-filename", "index.html"], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal("index.html", options.IndexFilename);
+            Assert.Equal("index.html", options.IndexFilename.Value);
         }
 
         [Fact]
@@ -48,7 +48,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             options.ParseArgs([], ioServiceMock.Object);
 
             // Assert.
-            Assert.Null(options.IndexFilename);
+            Assert.Null(options.IndexFilename.Value);
         }
 
         [Fact]

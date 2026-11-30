@@ -33,7 +33,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
         IAuthenticationService authService,
         IGatewayService gatewayService,
         IPostageBatchService postageBatchService)
-        : CommandBase<UploadCommandOptions>
+        : CommandBase
     {
         // Consts.
         private ushort ChunkBatchMaxSize = 25000;
@@ -41,18 +41,16 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
         private readonly TimeSpan UploadRetryTimeSpan = TimeSpan.FromSeconds(5);
 
         // Properties.
-        public override string CommandArgsHelpString => "CHUNK_DIR";
+        public override UploadCommandArguments Arguments { get; } = new();
         public override string Description => "Upload chunks from a directory";
+        public override UploadCommandOptions Options { get; } = new();
 
         // Methods.
         protected override async Task ExecuteAsync(string[] commandArgs)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
-            // Parse args.
-            if (commandArgs.Length != 1)
-                throw new ArgumentException("Upload requires exactly 1 argument");
-            var dirPath = commandArgs[0];
+            var dirPath = Arguments.ChunkDir.Value!;
             
             // Search chunks.
             var chunkFiles = Directory.GetFiles(dirPath, '*' + LocalDirectoryChunkStore.CacFileExtension, SearchOption.TopDirectoryOnly);
@@ -75,10 +73,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             // Identify postage batch and tag to use.
             var batchId = await postageBatchService.GetUsablePostageBatchAsync(
                 batchDepth,
-                Options.NewPostageTtl,
-                Options.NewPostageAutoPurchase,
-                Options.UsePostageBatchId is null ? (PostageBatchId?)null : new PostageBatchId(Options.UsePostageBatchId),
-                Options.NewPostageLabel);
+                TimeSpan.FromDays(Options.NewPostageTtlDays.Value),
+                Options.NewPostageAutoPurchase.IsFound,
+                Options.UsePostageBatchId.IsFound ? Options.UsePostageBatchId.Value : (PostageBatchId?)null,
+                Options.NewPostageLabel.Value);
             
             IoService.WriteLine($"Start uploading {chunkFiles.Length} chunks...");
             

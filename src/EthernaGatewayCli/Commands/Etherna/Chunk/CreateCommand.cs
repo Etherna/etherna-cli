@@ -26,21 +26,20 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
     internal sealed class CreateCommand(
         IChunkService chunkService,
         IFileService fileService)
-        : CommandBase<CreateCommandOptions>
+        : CommandBase
     {
-        public override string CommandArgsHelpString => "SOURCE OUTPUT_DIR";
+        // Properties.
+        public override CreateCommandArguments Arguments { get; } = new();
         public override string Description => "Create swarm chunks from a file or directory, and save locally";
+        public override CreateCommandOptions Options { get; } = new();
 
+        // Methods.
         protected override async Task ExecuteAsync(string[] commandArgs)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
-            // Parse args.
-            if (commandArgs.Length != 2)
-                throw new ArgumentException("Create chunks require exactly 2 arguments");
-            
-            var sourcePath = commandArgs[0];
-            var outputDirPath = commandArgs[1];
+            var sourcePath = Arguments.Source.Value!;
+            var outputDirPath = Arguments.OutputDir.Value!;
             
             // Create chunks.
             UploadEvaluationResult result;
@@ -61,7 +60,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
                 result = await chunkService.UploadDirectoryAsync(
                     sourcePath,
                     new Hasher(),
-                    indexFilename: Options.IndexFilename,
+                    indexFilename: Options.IndexFilename.Value,
                     errorFilename: null,
                     chunkStore: new LocalDirectoryChunkStore(outputDirPath, true));
             }

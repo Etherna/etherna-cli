@@ -27,25 +27,23 @@ namespace Etherna.GatewayCli.Commands.Etherna
         IFileService fileService,
         IGatewayService gatewayService,
         IPostageBatchService postageBatchService)
-        : CommandBase<UploadCommandOptions>
+        : CommandBase
     {
         // Consts.
         private const int UploadMaxRetry = 10;
         private readonly TimeSpan UploadRetryTimeSpan = TimeSpan.FromSeconds(5);
 
         // Properties.
-        public override string CommandArgsHelpString => "SOURCE [SOURCE ...]";
+        public override UploadCommandArguments Arguments { get; } = new();
         public override string Description => "Upload files and directories to Swarm";
+        public override UploadCommandOptions Options { get; } = new();
 
         // Methods.
         protected override async Task ExecuteAsync(string[] commandArgs)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
-            // Parse args.
-            if (commandArgs.Length < 1)
-                throw new ArgumentException("Upload requires 1 or more arguments");
-            var paths = commandArgs;
+            string[] paths = [.. Arguments.Sources.Values];
 
             // Authenticate user.
             await authService.SignInAsync();
@@ -53,16 +51,16 @@ namespace Etherna.GatewayCli.Commands.Etherna
             // Search files and calculate required postage batch depth.
             var batchDepth = await postageBatchService.CalculatePostageBatchDepthAsync(
                 paths,
-                Options.CompactLevel,
-                Options.RedundancyLevel);
+                Options.CompactLevel.Value,
+                Options.RedundancyLevel.Value);
             
             // Identify postage batch to use.
             var postageBatchId = await postageBatchService.GetUsablePostageBatchAsync(
                 batchDepth,
-                Options.NewPostageTtl,
-                Options.NewPostageAutoPurchase,
-                Options.UsePostageBatchId is null ? (PostageBatchId?)null : new PostageBatchId(Options.UsePostageBatchId),
-                Options.NewPostageLabel);
+                TimeSpan.FromDays(Options.NewPostageTtlDays.Value),
+                Options.NewPostageAutoPurchase.IsFound,
+                Options.UsePostageBatchId.IsFound ? Options.UsePostageBatchId.Value : (PostageBatchId?)null,
+                Options.NewPostageLabel.Value);
 
             // Upload file.
             foreach (var path in paths)
@@ -83,20 +81,20 @@ namespace Etherna.GatewayCli.Commands.Etherna
                             reference = await gatewayService.UploadFileAsync(
                                 fileStream,
                                 postageBatchId,
-                                compactLevel: Options.CompactLevel,
+                                compactLevel: Options.CompactLevel.Value,
                                 name: Path.GetFileName(path),
                                 contentType: mimeType,
-                                redundancyLevel: Options.RedundancyLevel,
-                                pin: Options.PinResource);
+                                redundancyLevel: Options.RedundancyLevel.Value,
+                                pin: !Options.NoPin.IsFound);
                         }
                         else if (Directory.Exists(path)) //is a directory
                         {
                             reference = await gatewayService.UploadDirectoryAsync(
                                 path,
                                 postageBatchId,
-                                compactLevel: Options.CompactLevel,
-                                redundancyLevel: Options.RedundancyLevel,
-                                pin: Options.PinResource);
+                                compactLevel: Options.CompactLevel.Value,
+                                redundancyLevel: Options.RedundancyLevel.Value,
+                                pin: !Options.NoPin.IsFound);
                         }
                         else //invalid path
                             throw new InvalidOperationException($"Path {path} is not valid");
@@ -123,7 +121,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                 if (!uploadSucceeded)
                     throw new InvalidOperationException($"Can't upload \"{path}\" after {UploadMaxRetry} retries");
 
-                if (Options.OfferDownload)
+                if (Options.OfferDownload.IsFound)
                 {
 #pragma warning disable CA1031
                     try

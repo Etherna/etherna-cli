@@ -26,7 +26,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         : CommandBase
     {
         // Properties.
-        public override string CommandArgsHelpString => "RESOURCE_ID";
+        public override ResourceRefArguments Arguments { get; } = new();
         public override string Description => "Fund resource traffic to everyone";
 
         // Methods.
@@ -34,17 +34,14 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
-            // Parse args.
-            if (commandArgs.Length != 1)
-                throw new ArgumentException("Fund resource requires exactly 1 argument");
-            var resourceHash = commandArgs[0];
+            var resourceRef = Arguments.ResourceRef.Value;
 
             // Authenticate user.
             await authService.SignInAsync();
 
             // Fund resource traffic.
-            IoService.WriteLine($"Funding traffic of resource {resourceHash}...");
-            await gatewayService.FundResourceDownloadAsync(resourceHash);
+            IoService.WriteLine($"Funding traffic of resource {resourceRef}...");
+            await gatewayService.FundResourceDownloadAsync(resourceRef);
             IoService.WriteLine("Resource traffic funded");
         }
     }

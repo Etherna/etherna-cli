@@ -13,19 +13,12 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
-using System.Collections.Generic;
 
 namespace Etherna.GatewayCli.Commands.Etherna.Chunk
 {
     internal sealed class CreateCommandOptions : CommandOptionsBase
     {
-        // Definitions.
-        public override IEnumerable<CommandOption> Definitions =>
-        [
-            new(null, "--index-filename", "Index file name in root directory", args => IndexFilename = args[0], [typeof(string)]),
-        ];
-
         // Options.
-        public string? IndexFilename { get; private set; }
+        public CommandOption<string> IndexFilename { get; } = new(null, "--index-filename", "Index file name in root directory");
     }
 }
