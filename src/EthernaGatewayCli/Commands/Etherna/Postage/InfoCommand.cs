@@ -13,7 +13,6 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
-using Etherna.GatewayCli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Exceptions;
 using Etherna.SwarmSdk.JsonConverters;
@@ -25,7 +24,6 @@ using System.Threading.Tasks;
 namespace Etherna.GatewayCli.Commands.Etherna.Postage
 {
     internal sealed class InfoCommand(
-        IAuthenticationService authService,
         IGatewayService gatewayService)
         : CommandBase
     {
@@ -54,10 +52,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
             if (commandArgs.Length != 1)
                 throw new ArgumentException("Get postage batch info requires exactly 1 argument");
 
-            // Authenticate user.
-            await authService.SignInAsync();
-
-            // Get postage info
+            // Get postage info.
+            //the gateway gives it to anyone: no user is signed in
             PostageBatchResponse? postageBatchResponse = null;
             try
             {
