@@ -86,17 +86,19 @@ namespace Etherna.GatewayCli.Commands
             Assert.True(options.UseBeeApi);
         }
 
-        [Fact]
-        public void ParseArgs_SetsTheCustomGatewayUrl()
+        [Theory]
+        [InlineData("http://localhost:1633/")]
+        [InlineData("https://gateway.etherna.io/")]
+        public void ParseArgs_SetsTheCustomGatewayUrl(string gatewayUrl)
         {
             // Setup.
             var options = new EthernaCommandOptions();
 
             // Action.
-            options.ParseArgs(["--gateway-url", "http://localhost:1633/"], ioServiceMock.Object);
+            options.ParseArgs(["--gateway-url", gatewayUrl], ioServiceMock.Object);
 
             // Assert.
-            Assert.Equal("http://localhost:1633/", options.CustomGatewayUrl);
+            Assert.Equal(gatewayUrl, options.CustomGatewayUrl);
         }
 
         [Theory]
@@ -142,6 +144,25 @@ namespace Etherna.GatewayCli.Commands
 
             // Assert.
             Assert.Throws<ArgumentException>(() => options.ParseArgs([option], ioServiceMock.Object));
+        }
+
+        [Theory]
+        [InlineData("not a url")]
+        [InlineData("localhost:1633")]
+        [InlineData("/gateway/path")]
+        [InlineData("ftp://gateway.etherna.io/")]
+        public void ParseArgs_ThrowsWithAGatewayUrlNotValid(string gatewayUrl)
+        {
+            // Setup.
+            var options = new EthernaCommandOptions();
+
+            // Assert.
+            var exception = Assert.Throws<ArgumentException>(
+                () => options.ParseArgs(["--gateway-url", gatewayUrl], ioServiceMock.Object));
+            Assert.Equal(
+                $"--gateway-url takes an absolute http or https url, not '{gatewayUrl}'",
+                exception.Message);
+            Assert.Null(options.CustomGatewayUrl);
         }
 
         [Theory]

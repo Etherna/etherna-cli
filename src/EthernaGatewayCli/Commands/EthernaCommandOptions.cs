@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
+using System;
 using System.Collections.Generic;
 
 namespace Etherna.GatewayCli.Commands
@@ -24,7 +25,10 @@ namespace Etherna.GatewayCli.Commands
         [
             new("-k", "--api-key", "Api Key (optional)", args => ApiKey = args[0], [typeof(string)]),
             new(null, "--bee", "Use bee API", _ => UseBeeApi = true),
-            new(null,"--gateway-url", "Custom gateway url", args => CustomGatewayUrl = args[0], [typeof(string)]),
+            new(null,"--gateway-url", "Custom gateway url", args => CustomGatewayUrl =
+                Uri.TryCreate(args[0], UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps)
+                    ? args[0]
+                    : throw new ArgumentException($"--gateway-url takes an absolute http or https url, not '{args[0]}'"), [typeof(string)]),
             new("-i", "--ignore-update", "Ignore new versions of EthernaGatewayCli", _ => IgnoreUpdate = true)
         ];
         

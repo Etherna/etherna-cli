@@ -149,7 +149,9 @@ namespace Etherna.GatewayCli
             // Assert.
             Assert.Null(exception);
             Assert.DoesNotContain("Usage:", output.ToString());
-            Assert.NotEqual("", output.ToString() + error);
+            Assert.Contains(
+                "--gateway-url takes an absolute http or https url, not 'not a url'",
+                output.ToString() + error);
         }
 
         [Fact]
