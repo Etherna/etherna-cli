@@ -115,6 +115,11 @@ namespace Etherna.GatewayCli
             {
                 await ethernaCommand.RunAsync(args);
             }
+            catch (ArgumentException e)
+            {
+                //a mistake in the args: its message is meant for the user
+                ioService.WriteErrorLine(e.Message);
+            }
             catch (Exception e)
             {
                 ioService.WriteLine();
