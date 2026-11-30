@@ -78,7 +78,9 @@ namespace Etherna.GatewayCli
                     .AddCommand<Commands.Etherna.ResourceCommand>(subCommands => subCommands
                         .AddCommand<Commands.Etherna.Resource.DefundCommand>()
                         .AddCommand<Commands.Etherna.Resource.FundCommand>()
-                        .AddCommand<Commands.Etherna.Resource.ListCommand>())
+                        .AddCommand<Commands.Etherna.Resource.ListCommand>()
+                        .AddCommand<Commands.Etherna.Resource.PinCommand>()
+                        .AddCommand<Commands.Etherna.Resource.UnpinCommand>())
                     .AddCommand<Commands.Etherna.UploadCommand>());
             
             // Register etherna service clients.

@@ -125,9 +125,11 @@ namespace Etherna.GatewayCli
         [InlineData(new[] { "postage", "create" }, "Usage:  etherna postage create OPTIONS")]
         [InlineData(new[] { "postage", "info" }, "Usage:  etherna postage info [OPTIONS] POSTAGE_ID")]
         [InlineData(new[] { "resource" }, "Usage:  etherna resource [OPTIONS] COMMAND")]
-        [InlineData(new[] { "resource", "defund" }, "Usage:  etherna resource defund OPTIONS RESOURCE_ID")]
-        [InlineData(new[] { "resource", "fund" }, "Usage:  etherna resource fund OPTIONS RESOURCE_ID")]
+        [InlineData(new[] { "resource", "defund" }, "Usage:  etherna resource defund [OPTIONS] RESOURCE_ID")]
+        [InlineData(new[] { "resource", "fund" }, "Usage:  etherna resource fund [OPTIONS] RESOURCE_ID")]
         [InlineData(new[] { "resource", "list", "--help" }, "Usage:  etherna resource list [OPTIONS]")]
+        [InlineData(new[] { "resource", "pin" }, "Usage:  etherna resource pin [OPTIONS] RESOURCE_ID")]
+        [InlineData(new[] { "resource", "unpin" }, "Usage:  etherna resource unpin [OPTIONS] RESOURCE_ID")]
         [InlineData(new[] { "upload" }, "Usage:  etherna upload [OPTIONS] SOURCE [SOURCE ...]")]
         public async Task Main_PrintsTheHelpOfEveryCommand(string[] args, string expectedUsage)
         {

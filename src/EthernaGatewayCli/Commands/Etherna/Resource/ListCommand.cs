@@ -13,18 +13,53 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
+using Etherna.GatewayCli.Services;
+using Etherna.Sdk.Users.Gateway.Clients;
+using Etherna.Sdk.Users.Gateway.Services;
+using Etherna.SwarmSdk;
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Etherna.GatewayCli.Commands.Etherna.Resource
 {
-    internal sealed class ListCommand : CommandBase
+    internal sealed class ListCommand(
+        IAuthenticationService authService,
+        IEthernaUserGatewayClient ethernaGatewayClient,
+        IGatewayService gatewayService,
+        ISwarmClient swarmClient)
+        : CommandBase
     {
+        // Properties.
         public override string Description => "List resources";
+        public override bool PrintHelpWithNoArgs => false;
 
-        protected override Task ExecuteAsync(string[] commandArgs)
+        // Methods.
+        protected override async Task ExecuteAsync(string[] commandArgs)
         {
-            throw new NotImplementedException();
+            ArgumentNullException.ThrowIfNull(commandArgs);
+
+            // Parse args.
+            if (commandArgs.Length != 0)
+                throw new ArgumentException("List resources doesn't receive arguments");
+
+            // Authenticate user.
+            await authService.SignInAsync();
+
+            // List pinned resources.
+            var pinnedResources = await gatewayService.GetAllPinsAsync();
+            IoService.WriteLine($"Pinned resources: {pinnedResources.Length}");
+            foreach (var reference in pinnedResources)
+                IoService.WriteLine($"  {reference}");
+
+            // List resources with funded traffic. Only the Etherna Gateway keeps them, a Bee node doesn't.
+            if (swarmClient.ApiCompatibility == SwarmClients.Bee)
+                return;
+
+            var trafficFundedResources = (await ethernaGatewayClient.GetDownloadFundedResourcesByUserAsync()).ToArray();
+            IoService.WriteLine($"Resources with funded traffic: {trafficFundedResources.Length}");
+            foreach (var hash in trafficFundedResources)
+                IoService.WriteLine($"  {hash}");
         }
     }
 }

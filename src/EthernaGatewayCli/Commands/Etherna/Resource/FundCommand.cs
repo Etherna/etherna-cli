@@ -23,11 +23,11 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
     internal sealed class FundCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService)
-        : CommandBase<FundCommandOptions>
+        : CommandBase
     {
         // Properties.
         public override string CommandArgsHelpString => "RESOURCE_ID";
-        public override string Description => "Fund resource budget";
+        public override string Description => "Fund resource traffic to everyone";
 
         // Methods.
         protected override async Task ExecuteAsync(string[] commandArgs)
@@ -36,57 +36,16 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
 
             // Parse args.
             if (commandArgs.Length != 1)
-                throw new ArgumentException("Fund resource require exactly 1 argument");
+                throw new ArgumentException("Fund resource requires exactly 1 argument");
             var resourceHash = commandArgs[0];
-            
+
             // Authenticate user.
             await authService.SignInAsync();
 
-            // Fund resource.
-            IoService.WriteLine($"Funding resource {resourceHash}...");
-            var fundingFailed = false;
-            if (Options.FundPinning)
-            {
-#pragma warning disable CA1031
-                try
-                {
-                    if (await gatewayService.CreatePinAsync(resourceHash))
-                        IoService.WriteLine($"Resource pinning funded");
-                    else
-                    {
-                        IoService.WriteErrorLine($"Error funding resource pinning: the gateway doesn't find the resource");
-                        fundingFailed = true;
-                    }
-                }
-                catch (Exception e)
-                {
-                    IoService.WriteErrorLine($"Error funding resource pinning");
-                    IoService.WriteLine(e.ToString());
-                    fundingFailed = true;
-                }
-#pragma warning restore CA1031
-            }
-
-            if (Options.FundTraffic)
-            {
-#pragma warning disable CA1031
-                try
-                {
-                    await gatewayService.FundResourceDownloadAsync(resourceHash);
-                    IoService.WriteLine($"Resource traffic funded");
-                }
-                catch (Exception e)
-                {
-                    IoService.WriteErrorLine($"Error funding resource traffic");
-                    IoService.WriteLine(e.ToString());
-                    fundingFailed = true;
-                }
-#pragma warning restore CA1031
-            }
-
-            //both the fundings have been tried: the command fails when one of them did
-            if (fundingFailed)
-                throw new InvalidOperationException($"Can't fund resource {resourceHash}");
+            // Fund resource traffic.
+            IoService.WriteLine($"Funding traffic of resource {resourceHash}...");
+            await gatewayService.FundResourceDownloadAsync(resourceHash);
+            IoService.WriteLine("Resource traffic funded");
         }
     }
 }
