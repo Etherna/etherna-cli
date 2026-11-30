@@ -38,20 +38,20 @@ namespace Etherna.GatewayCli
              * WORKAROUND
              * Arguments are parsed twice: once here upfront, and again with full validation inside
              * EthernaCommand.RunAsync. This is still required because some service registrations
-             * need parsed root options (the api key handed to the authentication service, the
-             * gateway client compatibility and url).
+             * need parsed root options (the api key, or its file, handed to the authentication
+             * service, the gateway client compatibility and url).
              * To be removed when options parsed by commands become accessible from DI (CliHelper
              * evolution), and the gateway client registration can read its settings lazily (SDK).
              */
             var ethernaCommandOptions = new EthernaCommandOptions();
             try
             {
-                ethernaCommandOptions.ParseArgs(args, new ConsoleIoService());
+                ethernaCommandOptions.ParseArgs(args, new SilentIoService());
             }
             catch (ArgumentException)
             {
-                //something else than a root option at the start of the args, like a help request:
-                //RunAsync parses the args again, and reports the real mistakes
+                //something else than a root option at the start of the args, like a help request, or a
+                //mistake: RunAsync parses the args again, and reports the real mistakes
             }
             /* END WORKAROUND
              ****/
@@ -63,7 +63,8 @@ namespace Etherna.GatewayCli
             services.AddCoreServices();
             services.AddSingleton(new AuthenticationServiceOptions
             {
-                ApiKey = ethernaCommandOptions.ApiKey.Value
+                ApiKey = ethernaCommandOptions.ApiKey.Value,
+                ApiKeyFilePath = ethernaCommandOptions.ApiKeyFilePath.Value
             });
             services.AddSingleton(ethernaCommandOptions);
             services.AddCliHelper<ConsoleIoService>()

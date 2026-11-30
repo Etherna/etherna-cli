@@ -47,18 +47,21 @@ namespace Etherna.GatewayCli
         }
 
         // Tests.
-        [Fact]
-        public async Task Main_AcceptsEveryRootOptionBeforeTheFirstCommand()
+        [Theory]
+        [InlineData("--api-key", "id.secret")]
+        [InlineData("--api-key-file", "missing.txt")] //read only by a command that signs in
+        public async Task Main_AcceptsEveryRootOptionBeforeTheFirstCommand(params string[] apiKeyArgs)
         {
             // Action.
             await Program.Main(
             [
-                "--api-key", "id.secret", "--bee", "--gateway-url", "http://localhost:1633/", "--ignore-update",
+                .. apiKeyArgs, "--bee", "--gateway-url", "http://localhost:1633/", "--ignore-update",
                 "chunk", "create", "--help"
             ]);
 
             // Assert.
             Assert.Contains("Usage:  etherna chunk create [OPTIONS] SOURCE OUTPUT_DIR", output.ToString());
+            Assert.Equal("", error.ToString());
         }
 
         [Fact]
@@ -156,6 +159,25 @@ namespace Etherna.GatewayCli
             Assert.Contains(
                 "etherna: 'not a url' is not an absolute http or https url for --gateway-url.",
                 output.ToString() + error);
+        }
+
+        [Fact]
+        public async Task Main_ReportsOnceTheApiKeyGivenWithItsFile()
+        {
+            // Action.
+            var exitCode = await Program.Main(
+                ["-k", "id.secret", "--api-key-file", "key.txt", "chunk", "create", "source", "chunks"]);
+
+            // Assert.
+            Assert.Equal(1, exitCode);
+            Assert.Equal(
+                """
+                Invalid options:
+                  -k, --api-key-file are mutual exclusive.
+                Errors with command options
+                """,
+                error.ToString().ReplaceLineEndings("\n").Trim());
+            Assert.Equal("", output.ToString());
         }
 
         [Fact]

@@ -18,23 +18,27 @@ using Etherna.CliHelper.Services;
 using Moq;
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Threading.Tasks;
 using Xunit;
 
 namespace Etherna.GatewayCli.Services
 {
-    public class AuthenticationServiceTest
+    public sealed class AuthenticationServiceTest : IDisposable
     {
         // Fields.
         private readonly Mock<IEthernaOpenIdConnectClient> ethernaOpenIdConnectClientMock = new();
         private readonly Mock<IEthernaSignInService> ethernaSignInServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
+        private readonly TempDirectory tempDirectory = new();
 
-        // Constructor.
+        // Constructor and dispose.
         public AuthenticationServiceTest()
         {
             ethernaOpenIdConnectClientMock.Setup(c => c.GetUsernameAsync()).ReturnsAsync("alice");
         }
+
+        public void Dispose() => tempDirectory.Dispose();
 
         // Tests.
         [Fact]
@@ -57,6 +61,25 @@ namespace Etherna.GatewayCli.Services
         {
             // Setup.
             var authenticationService = BuildAuthenticationService("id.secret");
+
+            // Action.
+            await authenticationService.SignInAsync();
+
+            // Assert.
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync("id.secret"), Times.Once);
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync(), Times.Never);
+        }
+
+        [Theory]
+        [InlineData("id.secret")]
+        [InlineData("id.secret\n")]
+        [InlineData("  id.secret\r\n\n")]
+        public async Task SignInAsync_SignsInWithTheApiKeyReadFromItsFile(string fileContent)
+        {
+            // Setup.
+            var apiKeyFilePath = tempDirectory.GetPath("key.txt");
+            await File.WriteAllTextAsync(apiKeyFilePath, fileContent);
+            var authenticationService = BuildAuthenticationService(null, apiKeyFilePath);
 
             // Action.
             await authenticationService.SignInAsync();
@@ -96,6 +119,21 @@ namespace Etherna.GatewayCli.Services
                 Times.Once);
         }
 
+        [Theory]
+        [InlineData("missing.txt")]
+        [InlineData("")] //the directory itself
+        public async Task SignInAsync_ThrowsWhenTheApiKeyFileDoesNotExist(string fileName)
+        {
+            // Setup.
+            var apiKeyFilePath = tempDirectory.GetPath(fileName);
+            var authenticationService = BuildAuthenticationService(null, apiKeyFilePath);
+
+            // Assert.
+            var exception = await Assert.ThrowsAsync<ArgumentException>(authenticationService.SignInAsync);
+            Assert.Equal($"Api key file \"{apiKeyFilePath}\" does not exist", exception.Message);
+            ethernaSignInServiceMock.VerifyNoOtherCalls();
+        }
+
         [Fact]
         public async Task SignInAsync_WritesTheNameOfTheAuthenticatedUser()
         {
@@ -110,11 +148,11 @@ namespace Etherna.GatewayCli.Services
         }
 
         // Helpers.
-        private AuthenticationService BuildAuthenticationService(string? apiKey) =>
+        private AuthenticationService BuildAuthenticationService(string? apiKey, string? apiKeyFilePath = null) =>
             new(
                 ethernaOpenIdConnectClientMock.Object,
                 ethernaSignInServiceMock.Object,
                 ioServiceMock.Object,
-                new AuthenticationServiceOptions { ApiKey = apiKey });
+                new AuthenticationServiceOptions { ApiKey = apiKey, ApiKeyFilePath = apiKeyFilePath });
     }
 }

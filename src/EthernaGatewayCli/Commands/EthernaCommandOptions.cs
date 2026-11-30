@@ -13,7 +13,9 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
+using Etherna.CliHelper.Commands.Models.OptionRequirements;
 using System;
+using System.Collections.Generic;
 
 namespace Etherna.GatewayCli.Commands
 {
@@ -21,9 +23,16 @@ namespace Etherna.GatewayCli.Commands
     {
         // Options.
         public CommandOption<string> ApiKey { get; } = new("-k", "--api-key", "Api Key (optional)");
+        public CommandOption<string> ApiKeyFilePath { get; } = new(null, "--api-key-file", "Read the Api Key from a file");
         public CommandOption UseBeeApi { get; } = new(null, "--bee", "Use bee API");
         public CommandConvertedOption<string> CustomGatewayUrl { get; } = new(null, "--gateway-url", "Custom gateway url", ConvertGatewayUrl);
         public CommandOption IgnoreUpdate { get; } = new("-i", "--ignore-update", "Ignore new versions of EthernaGatewayCli");
+
+        // Requirements.
+        public override IEnumerable<OptionRequirementBase> Requirements =>
+        [
+            new ExclusiveOptionRequirement(ApiKey, ApiKeyFilePath)
+        ];
 
         // Helpers.
         private static string ConvertGatewayUrl(string value) =>

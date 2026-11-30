@@ -17,6 +17,7 @@ using Etherna.Authentication.Native;
 using Etherna.CliHelper.Services;
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace Etherna.GatewayCli.Services
@@ -31,12 +32,22 @@ namespace Etherna.GatewayCli.Services
         // Methods.
         public async Task SignInAsync()
         {
+            // Read the api key from its file.
+            var apiKey = options.ApiKey;
+            if (options.ApiKeyFilePath is not null)
+            {
+                if (!File.Exists(options.ApiKeyFilePath))
+                    throw new ArgumentException($"Api key file \"{options.ApiKeyFilePath}\" does not exist");
+
+                apiKey = (await File.ReadAllTextAsync(options.ApiKeyFilePath)).Trim();
+            }
+
             try
             {
-                if (options.ApiKey is null) //"code" grant flow
+                if (apiKey is null) //"code" grant flow
                     await ethernaSignInService.SignInAsync();
                 else //"password" grant flow
-                    await ethernaSignInService.SignInAsync(options.ApiKey);
+                    await ethernaSignInService.SignInAsync(apiKey);
             }
             catch (InvalidOperationException)
             {

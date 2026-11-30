@@ -17,5 +17,6 @@ namespace Etherna.GatewayCli.Services
     internal sealed class AuthenticationServiceOptions
     {
         public string? ApiKey { get; init; }
+        public string? ApiKeyFilePath { get; init; }
     }
 }

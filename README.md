@@ -28,10 +28,14 @@ Commands:
   upload      Upload files and directories to Swarm
 
 Options:
-  -k, --api-key string        Api Key (optional)
-      --bee                   Use bee API
-      --gateway-url string    Custom gateway url
-  -i, --ignore-update         Ignore new versions of EthernaGatewayCli
+  -k, --api-key string         Api Key (optional)
+      --api-key-file string    Read the Api Key from a file
+      --bee                    Use bee API
+      --gateway-url string     Custom gateway url
+  -i, --ignore-update          Ignore new versions of EthernaGatewayCli
+
+Option requirements:
+  --api-key, --api-key-file are mutual exclusive.
 
 Run 'etherna -h' or 'etherna --help' to print help.
 Run 'etherna COMMAND -h' or 'etherna COMMAND --help' for more information on a command.
