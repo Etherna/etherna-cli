@@ -17,6 +17,8 @@ using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Linq;
+using System.Net.Http;
 using Xunit;
 
 namespace Etherna.GatewayCli
@@ -24,7 +26,22 @@ namespace Etherna.GatewayCli
     public class ServiceCollectionExtensionsTest
     {
         // Tests.
+        [Fact]
+        public void AddCoreServices_RegistersTheHttpClientFactory()
+        {
+            // Setup.
+            var services = new ServiceCollection();
+
+            // Action.
+            services.AddCoreServices();
+
+            // Assert.
+            using var serviceProvider = services.BuildServiceProvider();
+            Assert.NotNull(serviceProvider.GetService<IHttpClientFactory>());
+        }
+
         [Theory]
+        [InlineData(typeof(IAppVersionService), typeof(AppVersionService))]
         [InlineData(typeof(IAuthenticationService), typeof(AuthenticationService))]
         [InlineData(typeof(IChunkService), typeof(ChunkService))]
         [InlineData(typeof(IFileService), typeof(FileService))]
@@ -54,7 +71,9 @@ namespace Etherna.GatewayCli
             services.AddCoreServices();
 
             // Assert.
-            Assert.Equal(5, services.Count);
+            //beside what the http client factory registers
+            Assert.Equal(6, services.Count(d =>
+                d.ImplementationType?.Namespace?.StartsWith("Etherna.", StringComparison.Ordinal) == true));
         }
     }
 }

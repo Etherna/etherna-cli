@@ -24,7 +24,11 @@ namespace Etherna.GatewayCli
         public static void AddCoreServices(
             this IServiceCollection services)
         {
+            // Add http clients.
+            services.AddHttpClient();
+
             // Add transient services.
+            services.AddTransient<IAppVersionService, AppVersionService>();
             services.AddTransient<IAuthenticationService, AuthenticationService>();
             services.AddTransient<IChunkService, ChunkService>();
             services.AddTransient<IFileService, FileService>();

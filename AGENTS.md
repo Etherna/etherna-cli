@@ -28,8 +28,8 @@ Solution `EthernaGatewayCli.sln`: the source project **`src/EthernaGatewayCli`**
 
 - `Program.cs` — the entry point: pre-parses the root options, wires DI (`AddCoreServices` + the CliHelper command tree + the EthernaSdk clients), then resolves and runs `EthernaCommand`.
 - `Commands/` — the command tree, organized by domain: `EthernaCommand` (root, with `EthernaCommandOptions` holding the global options), `OptionArgParser` (the conversion of the numeric option args) and `Commands/Etherna/` with `ChunkCommand` (+ `Chunk/`), `DownloadCommand`, `PostageCommand` (+ `Postage/`), `ResourceCommand` (+ `Resource/`), `UploadCommand`.
-- `Services/` — application services behind interfaces: `AuthenticationService` (sign-in via `IEthernaSignInService`, reports the authenticated user), `FileService` (MIME type detection via Mime-Detective), `PostageBatchService` (depth calculation and usable-batch resolution for uploads).
-- `Models/GitHubDto/` — the release-check DTO; `Utilities/EthernaVersionControl.cs` — the GitHub release update check.
+- `Services/` — application services behind interfaces: `AppVersionService` (the running version, and the update check against the releases GitHub lists, read with a plain client of `IHttpClientFactory`), `AuthenticationService` (sign-in via `IEthernaSignInService`, reports the authenticated user), `FileService` (MIME type detection via Mime-Detective), `PostageBatchService` (depth calculation and usable-batch resolution for uploads).
+- `Models/GitHubDto/` — the release-check DTO, read by `AppVersionService`.
 - `Properties/AssemblyInfo.cs` — opens the internals to the test project (`InternalsVisibleTo`), and to the assembly of the Moq proxies, which mocks the internal interfaces.
 
 ### Key cross-cutting points
@@ -45,7 +45,7 @@ Solution `EthernaGatewayCli.sln`: the source project **`src/EthernaGatewayCli`**
 - **A failed funding fails the command.** `resource fund` tries both the fundings that were asked (`-p/--pin`, `-t/--traffic`), reports the error of each one that fails, then throws: it never ends as a completed command with a funding left undone.
 - **A mistake in the args is reported by its message.** `Program.Main` writes an `ArgumentException`, which is what CliHelper and the commands throw for args that are not valid, with `WriteErrorLine(e.Message)`. Any other exception is still printed in full, with its stack trace.
 - **The exit code tells the outcome.** `Program.Main` returns 0 when the command completes or the help is printed, and 1 when the args are not valid or the command throws: a command reports its failure by throwing, never by a printed error alone.
-- **Update check on every run.** `EthernaCommand.RunAsync` compares the running version against the latest GitHub release via `EthernaVersionControl.CheckNewVersionAsync`; when a newer version exists, execution stops unless `-i/--ignore-update` is passed.
+- **Update check on every run.** `EthernaCommand.RunAsync` compares the running version against the latest GitHub release via `IAppVersionService.CheckNewVersionAsync`; when a newer version exists, execution stops unless `-i/--ignore-update` is passed.
 - **No `ConfigureAwait(false)`** — this is an application, and `CA2007` is disabled in `.editorconfig`. (This is the opposite of the Etherna SDK/library repos.)
 
 ## Issue tracker
@@ -196,8 +196,8 @@ Options classes use their own sections: `// Definitions.` (the `Definitions`/`Re
 - `[Fact]` for basic tests, `[Theory]` with `[InlineData]`/`[MemberData]` for parameterized cases
 - Test names as `Member_ExpectedBehaviour`; AAA pattern with section comments: `// Setup.`, `// Action.`, `// Assert.`
 - A command is built with `CommandFactory.Create<TCommand>`, from a container holding the services it asks for as CliHelper does, and run with `RunAsync(args)`; an options class is tested through `ParseArgs`
-- Moq for the collaborators that reach the outside (`IIoService`, `IGatewayService`, `IAuthenticationService`, the sign-in clients of Etherna.Authentication), the real services for everything else (`ChunkService`, `FileService`, on the files of a `TempDirectory`)
-- Nothing touches the network. Where the answer of a node matters, like what the SDK throws on a 404, `FakeNode` puts a real `GatewayService` and a real `SwarmClient` over an `HttpMessageHandler` answering from memory
+- Moq for the collaborators that reach the outside (`IIoService`, `IGatewayService`, `IAuthenticationService`, `IAppVersionService`, the sign-in clients of Etherna.Authentication), the real services for everything else (`ChunkService`, `FileService`, on the files of a `TempDirectory`)
+- Nothing touches the network. Where the answer of a node matters, like what the SDK throws on a 404, `FakeNode` puts a real `GatewayService` and a real `SwarmClient` over an `HttpMessageHandler` answering from memory; `AppVersionServiceTest` serves the releases of GitHub the same way, through a mocked `IHttpClientFactory`
 - The tests that read or redirect the console (also the ones of the code that still writes on it directly) are in the `ConsoleCollection`, which runs alone
 - **Open bugs.** A test asserts the right behaviour also when the code is still wrong: it is a plain `[Fact]`/`[Theory]` that stays red until the bug is fixed. The failing tests of a run are the open bugs, tracked on Jira and closed before the release. Never skip such a test, and never assert a wrong behaviour to keep it green. The issue names its test, the test code carries no issue key
-- `ProgramTest` calls `Program.Main` only with args that end before a command is executed (a help request, args not valid): executing a command checks the last release on GitHub. The exit code is read by running the program in its own process
+- `ProgramTest` calls `Program.Main` only with args that end before a command is executed (a help request, args not valid): there the services are the real ones, and executing a command would ask the real GitHub api for the last release. The exit code is read by running the program in its own process

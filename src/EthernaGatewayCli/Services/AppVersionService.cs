@@ -23,35 +23,22 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Threading.Tasks;
 
-namespace Etherna.GatewayCli.Utilities
+namespace Etherna.GatewayCli.Services
 {
-    internal static class EthernaVersionControl
+    internal sealed class AppVersionService(
+        IHttpClientFactory httpClientFactory,
+        IIoService ioService)
+        : IAppVersionService
     {
-        // Fields.
-        private static Version? _currentVersion;
-
         // Properties.
         [SuppressMessage("Design", "CA1065:Do not raise exceptions in unexpected locations")]
-        public static Version CurrentVersion
-        {
-            get
-            {
-                if (_currentVersion is null)
-                {
-                    var assemblyVersion = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version ??
-                        throw new InvalidOperationException("Invalid assembly version");
-                    _currentVersion = new Version(assemblyVersion);
-                }
-                return _currentVersion;
-            }
-        }
+        public Version CurrentVersion => field ??= new Version(
+            Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version ??
+            throw new InvalidOperationException("Invalid assembly version"));
 
-        // Public methods.
-        public static async Task<bool> CheckNewVersionAsync(
-            IIoService ioService)
+        // Methods.
+        public async Task<bool> CheckNewVersionAsync()
         {
-            ArgumentNullException.ThrowIfNull(ioService);
-            
             // Get current version.
             ioService.WriteLine($"Etherna Gateway CLI (v{CurrentVersion})");
             ioService.WriteLine();
@@ -59,7 +46,7 @@ namespace Etherna.GatewayCli.Utilities
             // Get last version form github releases.
             try
             {
-                using HttpClient httpClient = new();
+                using var httpClient = httpClientFactory.CreateClient();
                 httpClient.DefaultRequestHeaders.Add("User-Agent", "EthernaImportClient");
                 var gitUrl = "https://api.github.com/repos/Etherna/etherna-gateway-cli/releases";
                 var response = await httpClient.GetAsync(gitUrl);
@@ -87,8 +74,8 @@ namespace Etherna.GatewayCli.Utilities
                          """);
                     return true;
                 }
-                else
-                    return false;
+
+                return false;
             }
 #pragma warning disable CA1031
             catch (Exception ex)

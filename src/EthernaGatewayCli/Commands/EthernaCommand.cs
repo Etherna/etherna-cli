@@ -13,13 +13,14 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
-using Etherna.GatewayCli.Utilities;
+using Etherna.GatewayCli.Services;
 using System;
 using System.Threading.Tasks;
 
 namespace Etherna.GatewayCli.Commands
 {
     internal sealed class EthernaCommand(
+        IAppVersionService appVersionService,
         EthernaCommandOptions startupOptions)
         : CommandBase<EthernaCommandOptions>
     {
@@ -46,7 +47,7 @@ namespace Etherna.GatewayCli.Commands
                     "--api-key, --bee and --gateway-url are accepted only before the first command");
             
             // Check for new versions.
-            var newVersionAvailable = await EthernaVersionControl.CheckNewVersionAsync(IoService);
+            var newVersionAvailable = await appVersionService.CheckNewVersionAsync();
             if (newVersionAvailable && !Options.IgnoreUpdate)
                 return;
             
