@@ -13,7 +13,6 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Services;
-using Etherna.GatewayCli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk;
 using Etherna.SwarmSdk.Exceptions;
@@ -37,7 +36,6 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
         private const string BatchIdString = "f1e4ff753ea1cb923269ed0cda909d13a10d624719edf261e196584e9e764e50";
 
         // Fields.
-        private readonly Mock<IAuthenticationService> authServiceMock = new();
         private readonly Mock<IGatewayService> gatewayServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
         private readonly PostageBatch postageBatch = new(
@@ -171,16 +169,14 @@ namespace Etherna.GatewayCli.Commands.Etherna.Postage
 
             // Assert.
             await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([BatchIdString, BatchIdString]));
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
         }
 
         // Helpers.
+        //no authentication service is registered: the command reads the batch as an anonymous user
         private InfoCommand BuildCommand(IGatewayService gatewayService) =>
-            CommandFactory.Create<InfoCommand>(ioServiceMock.Object, services =>
-            {
-                services.AddSingleton(authServiceMock.Object);
-                services.AddSingleton(gatewayService);
-            });
+            CommandFactory.Create<InfoCommand>(
+                ioServiceMock.Object,
+                services => services.AddSingleton(gatewayService));
 
         private void SetupPostageBatch(PostageBatchResponse response) =>
             gatewayServiceMock
