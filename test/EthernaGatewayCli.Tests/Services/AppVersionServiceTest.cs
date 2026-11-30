@@ -38,7 +38,7 @@ namespace Etherna.GatewayCli.Services
         public async Task CheckNewVersionAsync_AsksGitHubTheReleasesOfTheRepository()
         {
             // Setup.
-            var appVersionService = BuildAppVersionService(_ => BuildReleasesResponse("v0.0.1"));
+            var appVersionService = BuildAppVersionService(_ => BuildReleasesResponse(BuildRelease("v0.0.1")));
 
             // Action.
             await appVersionService.CheckNewVersionAsync();
@@ -50,6 +50,24 @@ namespace Etherna.GatewayCli.Services
                 "https://api.github.com/repos/Etherna/etherna-gateway-cli/releases",
                 request.RequestUri!.ToString());
             Assert.NotEmpty(request.Headers.UserAgent); //GitHub refuses the requests without it
+        }
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public async Task CheckNewVersionAsync_DoesNotReportADraftOrAPrerelease(bool draft, bool prerelease)
+        {
+            // Setup.
+            var appVersionService = BuildAppVersionService(_ => BuildReleasesResponse(
+                BuildRelease("v999.0.0", draft, prerelease),
+                BuildRelease("v0.0.1")));
+
+            // Action.
+            var result = await appVersionService.CheckNewVersionAsync();
+
+            // Assert.
+            Assert.False(result);
+            VerifyNoNewReleaseReported();
         }
 
         [Fact]
@@ -72,11 +90,36 @@ namespace Etherna.GatewayCli.Services
         }
 
         [Fact]
+        public async Task CheckNewVersionAsync_ReportsAResponseWithAnErrorStatus()
+        {
+            // Setup.
+            //the answer of GitHub over its rate limit
+            var appVersionService = BuildAppVersionService(_ => new HttpResponseMessage(HttpStatusCode.Forbidden)
+            {
+                Content = new StringContent(
+                    """{"message":"API rate limit exceeded","documentation_url":"https://docs.github.com/rest"}""",
+                    Encoding.UTF8,
+                    "application/json")
+            });
+
+            // Action.
+            var result = await appVersionService.CheckNewVersionAsync();
+
+            // Assert.
+            Assert.False(result);
+            ioServiceMock.Verify(
+                io => io.WriteErrorLine(It.Is<string>(e =>
+                    e.Contains("Unable to check last version on GitHub") &&
+                    e.Contains("403"))),
+                Times.Once);
+        }
+
+        [Fact]
         public async Task CheckNewVersionAsync_ReportsTheLastReleaseWhenItIsNewer()
         {
             // Setup.
             var appVersionService = BuildAppVersionService(
-                _ => BuildReleasesResponse("v0.0.1", "v999.1.0", "v999.0.2"));
+                _ => BuildReleasesResponse(BuildRelease("v0.0.1"), BuildRelease("v999.1.0"), BuildRelease("v999.0.2")));
 
             // Action.
             var result = await appVersionService.CheckNewVersionAsync();
@@ -111,7 +154,8 @@ namespace Etherna.GatewayCli.Services
         {
             // Setup.
             var currentTag = "v" + GetAssemblyFileVersion();
-            var appVersionService = BuildAppVersionService(_ => BuildReleasesResponse("v0.0.1", currentTag));
+            var appVersionService = BuildAppVersionService(
+                _ => BuildReleasesResponse(BuildRelease("v0.0.1"), BuildRelease(currentTag)));
 
             // Action.
             var result = await appVersionService.CheckNewVersionAsync();
@@ -119,6 +163,27 @@ namespace Etherna.GatewayCli.Services
             // Assert.
             Assert.False(result);
             VerifyNoNewReleaseReported();
+        }
+
+        [Fact]
+        public async Task CheckNewVersionAsync_SkipsTheTagsThatAreNotAVersion()
+        {
+            // Setup.
+            var appVersionService = BuildAppVersionService(_ => BuildReleasesResponse(
+                BuildRelease("v999.2.0-rc.1"),
+                BuildRelease("nightly"),
+                BuildRelease("v999.1.0"),
+                BuildRelease("v0.0.1")));
+
+            // Action.
+            var result = await appVersionService.CheckNewVersionAsync();
+
+            // Assert.
+            Assert.True(result);
+            ioServiceMock.Verify(
+                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("A new release is available: 999.1.0"))),
+                Times.Once);
+            ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
         }
 
         [Fact]
@@ -179,16 +244,15 @@ namespace Etherna.GatewayCli.Services
         }
 
         /// <summary>
-        /// The releases as the GitHub api lists them, with the only fields the service reads
+        /// A release as the GitHub api lists it, with the only fields the service reads
         /// </summary>
-        private static HttpResponseMessage BuildReleasesResponse(params string[] tags) =>
+        private static string BuildRelease(string tag, bool draft = false, bool prerelease = false) =>
+            $$"""{"tag_name":"{{tag}}","html_url":"{{BuildReleaseUrl(tag)}}","draft":{{(draft ? "true" : "false")}},"prerelease":{{(prerelease ? "true" : "false")}}}""";
+
+        private static HttpResponseMessage BuildReleasesResponse(params string[] releases) =>
             new(HttpStatusCode.OK)
             {
-                Content = new StringContent(
-                    "[" + string.Join(",", tags.Select(tag =>
-                        $$"""{"tag_name":"{{tag}}","html_url":"{{BuildReleaseUrl(tag)}}"}""")) + "]",
-                    Encoding.UTF8,
-                    "application/json")
+                Content = new StringContent("[" + string.Join(",", releases) + "]", Encoding.UTF8, "application/json")
             };
 
         private static string BuildReleaseUrl(string tag) =>

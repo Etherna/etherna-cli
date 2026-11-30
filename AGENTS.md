@@ -45,7 +45,7 @@ Solution `EthernaGatewayCli.sln`: the source project **`src/EthernaGatewayCli`**
 - **A failed funding fails the command.** `resource fund` tries both the fundings that were asked (`-p/--pin`, `-t/--traffic`), reports the error of each one that fails, then throws: it never ends as a completed command with a funding left undone.
 - **A mistake in the args is reported by its message.** `Program.Main` writes an `ArgumentException`, which is what CliHelper and the commands throw for args that are not valid, with `WriteErrorLine(e.Message)`. Any other exception is still printed in full, with its stack trace.
 - **The exit code tells the outcome.** `Program.Main` returns 0 when the command completes or the help is printed, and 1 when the args are not valid or the command throws: a command reports its failure by throwing, never by a printed error alone.
-- **Update check on every run.** `EthernaCommand.RunAsync` compares the running version against the latest GitHub release via `IAppVersionService.CheckNewVersionAsync`; when a newer version exists, execution stops unless `-i/--ignore-update` is passed.
+- **Update check on every run.** `EthernaCommand.RunAsync` compares the running version against the latest GitHub release via `IAppVersionService.CheckNewVersionAsync`; when a newer version exists, execution stops unless `-i/--ignore-update` is passed. Only the published stable releases count: drafts, prereleases and the tags that are not a version are skipped, and a request GitHub refuses is reported as a failed check, which never stops a command.
 - **No `ConfigureAwait(false)`** — this is an application, and `CA2007` is disabled in `.editorconfig`. (This is the opposite of the Etherna SDK/library repos.)
 
 ## Issue tracker

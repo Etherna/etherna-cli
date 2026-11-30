@@ -50,19 +50,26 @@ namespace Etherna.GatewayCli.Services
                 httpClient.DefaultRequestHeaders.Add("User-Agent", "EthernaImportClient");
                 var gitUrl = "https://api.github.com/repos/Etherna/etherna-gateway-cli/releases";
                 var response = await httpClient.GetAsync(gitUrl);
+                response.EnsureSuccessStatusCode();
                 var gitReleaseVersionsDto = await response.Content.ReadFromJsonAsync<List<GitReleaseVersionDto>>();
 
-                if (gitReleaseVersionsDto is null || gitReleaseVersionsDto.Count == 0)
+                if (gitReleaseVersionsDto is null)
                     return false;
 
+                //only the published stable releases, whose tag is a version
                 var lastVersion = gitReleaseVersionsDto
+                    .Where(git => git is { Draft: false, Prerelease: false })
                     .Select(git => new
                     {
-                        Version = new Version(git.Tag_name.Replace("v", "", StringComparison.OrdinalIgnoreCase)),
+                        Version = Version.TryParse(git.Tag_name.TrimStart('v', 'V'), out var version) ? version : null,
                         Url = git.Html_url
                     })
+                    .Where(v => v.Version is not null)
                     .OrderByDescending(v => v.Version)
-                    .First();
+                    .FirstOrDefault();
+
+                if (lastVersion is null)
+                    return false;
 
                 if (lastVersion.Version > CurrentVersion)
                 {
