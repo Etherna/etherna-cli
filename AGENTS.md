@@ -1,6 +1,6 @@
 # Etherna Gateway CLI
 
-Etherna Gateway CLI is a **.NET console application** (assembly name **`etherna`**, not a library) to interact with the Etherna Gateway. Commands: `chunk` (create swarm chunks locally, upload chunks from a directory), `download` (download a resource from Swarm), `postage` (create/inspect postage batches), `resource` (fund/defund/list Swarm resource budgets), `upload` (upload files and directories to Swarm, buying postage batches as needed). It authenticates users against the Etherna SSO server through the EthernaSdk clients.
+Etherna Gateway CLI is a **.NET console application** (assembly name **`etherna`**, not a library) to interact with the Etherna Gateway. Commands: `chunk` (create swarm chunks locally, upload chunks from a directory), `download` (download a resource from Swarm), `postage` (create/inspect postage batches), `resource` (pin/unpin Swarm resources, fund/defund their download traffic, list them), `upload` (upload files and directories to Swarm, buying postage batches as needed). It authenticates users against the Etherna SSO server through the EthernaSdk clients.
 
 ## Build, run, test
 
@@ -42,9 +42,10 @@ Solution `EthernaGatewayCli.sln`: the source project **`src/EthernaGatewayCli`**
 - **All console I/O goes through `IIoService`** (CliHelper's `ConsoleIoService`; commands use the inherited `IoService` property) — never `Console` directly.
 - **Swarm value types come from the SwarmSdk libraries** (`BzzValue`, `PostageBatchId`, `SwarmHash`, `RedundancyLevel`, …); chunking comes from SwarmSdk's `IChunkService`, registered in `AddCoreServices`.
 - **Uploads retry, then fail.** `upload` and `chunk upload` retry a failed upload up to 10 times in a row, 5 seconds apart. When the attempts are exhausted the command throws, and `upload` doesn't go on with the following sources; a traffic funding (`-f/--fund-traffic`) that fails stops it the same way. A failed upload never ends as a completed command.
-- **A failed funding fails the command.** `resource fund` tries both the fundings that were asked (`-p/--pin`, `-t/--traffic`), reports the error of each one that fails, then throws: it never ends as a completed command with a funding left undone.
 - **A mistake in the args is reported by its message.** `Program.Main` writes an `ArgumentException`, which is what CliHelper and the commands throw for args that are not valid, with `WriteErrorLine(e.Message)`. Any other exception is still printed in full, with its stack trace.
 - **The exit code tells the outcome.** `Program.Main` returns 0 when the command completes or the help is printed, and 1 when the args are not valid or the command throws: a command reports its failure by throwing, never by a printed error alone.
+- **`download` saves one file.** It reads the resource with `IGatewayService.GetFileAsync` and saves it in the `-o/--output` directory under the name the resource declares, or the last segment of its address (never with a directory of that name), or in the output path itself when that is not an existing directory. It never overwrites a file, and deletes the one saved in part by a download that fails. With `-a/--anon` it skips the sign-in: the request then leaves without a token, and it is the gateway that decides.
+- **The resource commands do one operation each.** There are two pairs of operations, never mixed in a command and never named after each other (no "fund the pinning"): `resource pin` (`CreatePinAsync`, which throws when the gateway doesn't find the resource) and `resource unpin` (`DeletePinAsync`); `resource fund` (`FundResourceDownloadAsync`) and `resource defund` (`DefundResourceDownloadAsync`) for the download traffic. A failure of the gateway goes on as its exception. The two removals are idempotent: a pin of the user the node doesn't find (404) and a traffic funding the user doesn't have (false) are nothing to remove, not a failure. `resource list` prints the pinned references (`GetAllPinsAsync`) and the resources with funded traffic, which only the Etherna Gateway keeps (read from `IEthernaUserGatewayClient` as long as `IGatewayService` doesn't expose them, and skipped with `--bee`).
 - **Update check on every run.** `EthernaCommand.RunAsync` compares the running version against the latest GitHub release via `IAppVersionService.CheckNewVersionAsync`; when a newer version exists, execution stops unless `-i/--ignore-update` is passed. Only the published stable releases count: drafts, prereleases and the tags that are not a version are skipped, and a request GitHub refuses is reported as a failed check, which never stops a command.
 - **No `ConfigureAwait(false)`** — this is an application, and `CA2007` is disabled in `.editorconfig`. (This is the opposite of the Etherna SDK/library repos.)
 
@@ -78,7 +79,7 @@ Bugs and features are tracked in Jira project **EGC** (https://etherna.atlassian
 - **Enums**: PascalCase type and members
 - **Namespaces**: `Etherna.GatewayCli.<Feature>` mirroring the folder under the root namespace (e.g. `Etherna.GatewayCli.Commands.Etherna.Postage`)
 - **Commands**: `<Action>Command` pattern
-- **Options classes**: `<Command>Options` suffix (`CreateCommandOptions`, `FundCommandOptions`)
+- **Options classes**: `<Command>Options` suffix (`CreateCommandOptions`, `UploadCommandOptions`)
 - **DTOs**: `Dto` suffix (`GitReleaseVersionDto`)
 
 ## Code Organization

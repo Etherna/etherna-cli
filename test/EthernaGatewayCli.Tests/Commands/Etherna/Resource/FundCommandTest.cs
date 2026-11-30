@@ -37,17 +37,6 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         private readonly Mock<IIoService> ioServiceMock = new();
         private readonly SwarmReference reference = new(ReferenceString);
 
-        // Constructor.
-        public FundCommandTest()
-        {
-            gatewayServiceMock
-                .Setup(g => g.CreatePinAsync(
-                    It.IsAny<SwarmReference>(),
-                    It.IsAny<RedundancyLevel?>(),
-                    It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-        }
-
         // Tests.
         [Fact]
         public void CommandArgsHelpString_AsksTheResource()
@@ -57,99 +46,24 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
 
             // Assert.
             Assert.Equal("RESOURCE_ID", command.CommandArgsHelpString);
-            Assert.Equal("Fund resource budget", command.Description);
+            Assert.Equal("Fund resource traffic to everyone", command.Description);
         }
 
         [Fact]
-        public async Task RunAsync_DoesNotReportAsFundedAResourceTheGatewayDidNotPin()
+        public async Task RunAsync_FundsTheTrafficWithoutPinning()
         {
             // Setup.
-            //the gateway doesn't find the resource
-            gatewayServiceMock
-                .Setup(g => g.CreatePinAsync(
-                    It.IsAny<SwarmReference>(),
-                    It.IsAny<RedundancyLevel?>(),
-                    It.IsAny<CancellationToken>()))
-                .ReturnsAsync(false);
             var command = BuildCommand();
 
+            // Action.
+            await command.RunAsync([ReferenceString]);
+
             // Assert.
-            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => command.RunAsync(["-p", ReferenceString]));
-            Assert.Equal($"Can't fund resource {ReferenceString}", exception.Message);
-            ioServiceMock.Verify(io => io.WriteLine("Resource pinning funded"), Times.Never);
-            ioServiceMock.Verify(
-                io => io.WriteErrorLine("Error funding resource pinning: the gateway doesn't find the resource"),
+            gatewayServiceMock.Verify(
+                g => g.FundResourceDownloadAsync(reference, It.IsAny<CancellationToken>()),
                 Times.Once);
-        }
-
-        [Theory]
-        [InlineData("-pt")]
-        [InlineData("--pin", "--traffic")]
-        public async Task RunAsync_FundsBothThePinningAndTheTraffic(params string[] options)
-        {
-            // Setup.
-            var command = BuildCommand();
-
-            // Action.
-            await command.RunAsync([.. options, ReferenceString]);
-
-            // Assert.
-            VerifyFundedPinning(Times.Once());
-            VerifyFundedTraffic(Times.Once());
-        }
-
-        [Fact]
-        public async Task RunAsync_FundsThePinning()
-        {
-            // Setup.
-            var command = BuildCommand();
-
-            // Action.
-            await command.RunAsync(["-p", ReferenceString]);
-
-            // Assert.
-            VerifyFundedPinning(Times.Once());
-            VerifyFundedTraffic(Times.Never());
-            ioServiceMock.Verify(io => io.WriteLine($"Funding resource {ReferenceString}..."), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resource pinning funded"), Times.Once);
-        }
-
-        [Fact]
-        public async Task RunAsync_FundsTheTraffic()
-        {
-            // Setup.
-            var command = BuildCommand();
-
-            // Action.
-            await command.RunAsync(["-t", ReferenceString]);
-
-            // Assert.
-            VerifyFundedPinning(Times.Never());
-            VerifyFundedTraffic(Times.Once());
-            ioServiceMock.Verify(io => io.WriteLine("Resource traffic funded"), Times.Once);
-        }
-
-        [Fact]
-        public async Task RunAsync_FundsTheTrafficAlsoWhenThePinningFails()
-        {
-            // Setup.
-            gatewayServiceMock
-                .Setup(g => g.CreatePinAsync(
-                    It.IsAny<SwarmReference>(),
-                    It.IsAny<RedundancyLevel?>(),
-                    It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new HttpRequestException("gateway unavailable"));
-            var command = BuildCommand();
-
-            // Action.
-            var exception = await Record.ExceptionAsync(() => command.RunAsync(["-pt", ReferenceString]));
-
-            // Assert.
-            Assert.IsType<InvalidOperationException>(exception);
-            VerifyFundedTraffic(Times.Once());
-            ioServiceMock.Verify(io => io.WriteErrorLine("Error funding resource pinning"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resource pinning funded"), Times.Never);
+            gatewayServiceMock.VerifyNoOtherCalls();
+            ioServiceMock.Verify(io => io.WriteLine($"Funding traffic of resource {ReferenceString}..."), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine("Resource traffic funded"), Times.Once);
         }
 
@@ -160,46 +74,51 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-p", ReferenceString]);
+            await command.RunAsync([ReferenceString]);
 
             // Assert.
             authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
         }
 
-        [Theory]
-        [InlineData("-p", "Error funding resource pinning")]
-        [InlineData("-t", "Error funding resource traffic")]
-        public async Task RunAsync_ThrowsWhenTheFundingFails(string option, string expectedError)
+        [Fact]
+        public async Task RunAsync_ThrowsWhenTheFundingFails()
         {
             // Setup.
-            gatewayServiceMock
-                .Setup(g => g.CreatePinAsync(
-                    It.IsAny<SwarmReference>(),
-                    It.IsAny<RedundancyLevel?>(),
-                    It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new HttpRequestException("gateway unavailable"));
             gatewayServiceMock
                 .Setup(g => g.FundResourceDownloadAsync(It.IsAny<SwarmReference>(), It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new HttpRequestException("gateway unavailable"));
             var command = BuildCommand();
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => command.RunAsync([option, ReferenceString]));
-            Assert.Equal($"Can't fund resource {ReferenceString}", exception.Message);
-            ioServiceMock.Verify(io => io.WriteErrorLine(expectedError), Times.Once);
+            var exception = await Assert.ThrowsAsync<HttpRequestException>(() => command.RunAsync([ReferenceString]));
+            Assert.Equal("gateway unavailable", exception.Message);
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic funded"), Times.Never);
         }
 
         [Theory]
         [InlineData("-p")]
-        [InlineData("-p", ReferenceString, ReferenceString)]
-        public async Task RunAsync_ThrowsWithoutExactlyOneResource(params string[] args)
+        [InlineData("--pin")]
+        [InlineData("-t")]
+        [InlineData("--traffic")]
+        public async Task RunAsync_ThrowsWithAnOption(string option)
         {
             // Setup.
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args));
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([option, ReferenceString]));
+            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            gatewayServiceMock.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task RunAsync_ThrowsWithMoreThanOneResource()
+        {
+            // Setup.
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([ReferenceString, ReferenceString]));
             authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
         }
 
@@ -210,15 +129,5 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
                 services.AddSingleton(authServiceMock.Object);
                 services.AddSingleton(gatewayServiceMock.Object);
             });
-
-        private void VerifyFundedPinning(Times times) =>
-            gatewayServiceMock.Verify(
-                g => g.CreatePinAsync(reference, null, It.IsAny<CancellationToken>()),
-                times);
-
-        private void VerifyFundedTraffic(Times times) =>
-            gatewayServiceMock.Verify(
-                g => g.FundResourceDownloadAsync(reference, It.IsAny<CancellationToken>()),
-                times);
     }
 }

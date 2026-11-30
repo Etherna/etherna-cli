@@ -13,8 +13,14 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Services;
+using Etherna.GatewayCli.Services;
+using Etherna.Sdk.Users.Gateway.Services;
+using Etherna.SwarmSdk.Models;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using System;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -23,31 +29,132 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
     public class DefundCommandTest
     {
         // Consts.
-        private const string Reference = "1111111111111111111111111111111111111111111111111111111111111111";
+        private const string ReferenceString = "1111111111111111111111111111111111111111111111111111111111111111";
+
+        // Fields.
+        private readonly Mock<IAuthenticationService> authServiceMock = new();
+        private readonly Mock<IGatewayService> gatewayServiceMock = new();
+        private readonly Mock<IIoService> ioServiceMock = new();
+        private readonly SwarmReference reference = new(ReferenceString);
+
+        // Constructor.
+        public DefundCommandTest()
+        {
+            gatewayServiceMock
+                .Setup(g => g.DefundResourceDownloadAsync(It.IsAny<SwarmReference>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+        }
 
         // Tests.
         [Fact]
         public void CommandArgsHelpString_AsksTheResource()
         {
             // Setup.
-            var command = CommandFactory.Create<DefundCommand>(new Mock<IIoService>().Object);
+            var command = BuildCommand();
 
             // Assert.
             Assert.Equal("RESOURCE_ID", command.CommandArgsHelpString);
-            Assert.Equal("Defund resource budget", command.Description);
+            Assert.Equal("Defund resource traffic to everyone", command.Description);
         }
 
         [Fact]
-        public async Task RunAsync_IsImplemented()
+        public async Task RunAsync_DefundsTheTrafficWithoutUnpinning()
         {
             // Setup.
-            var command = CommandFactory.Create<DefundCommand>(new Mock<IIoService>().Object);
+            var command = BuildCommand();
 
             // Action.
-            var exception = await Record.ExceptionAsync(() => command.RunAsync(["-p", Reference]));
+            await command.RunAsync([ReferenceString]);
 
             // Assert.
-            Assert.IsNotType<NotImplementedException>(exception);
+            gatewayServiceMock.Verify(
+                g => g.DefundResourceDownloadAsync(reference, It.IsAny<CancellationToken>()),
+                Times.Once);
+            gatewayServiceMock.VerifyNoOtherCalls();
+            ioServiceMock.Verify(io => io.WriteLine($"Defunding traffic of resource {ReferenceString}..."), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic defunded"), Times.Once);
         }
+
+        [Fact]
+        public async Task RunAsync_DoesNotFailWhenTheUserIsNotFundingTheTraffic()
+        {
+            // Setup.
+            //the gateway finds no funding of the user to withdraw
+            gatewayServiceMock
+                .Setup(g => g.DefundResourceDownloadAsync(It.IsAny<SwarmReference>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(false);
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([ReferenceString]);
+
+            // Assert.
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic was not funded by the user"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic defunded"), Times.Never);
+            ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task RunAsync_SignsInTheUser()
+        {
+            // Setup.
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([ReferenceString]);
+
+            // Assert.
+            authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_ThrowsWhenTheDefundingFails()
+        {
+            // Setup.
+            gatewayServiceMock
+                .Setup(g => g.DefundResourceDownloadAsync(It.IsAny<SwarmReference>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new HttpRequestException("gateway unavailable"));
+            var command = BuildCommand();
+
+            // Assert.
+            var exception = await Assert.ThrowsAsync<HttpRequestException>(() => command.RunAsync([ReferenceString]));
+            Assert.Equal("gateway unavailable", exception.Message);
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic defunded"), Times.Never);
+        }
+
+        [Theory]
+        [InlineData("-p")]
+        [InlineData("--pin")]
+        [InlineData("-t")]
+        [InlineData("--traffic")]
+        public async Task RunAsync_ThrowsWithAnOption(string option)
+        {
+            // Setup.
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([option, ReferenceString]));
+            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            gatewayServiceMock.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task RunAsync_ThrowsWithMoreThanOneResource()
+        {
+            // Setup.
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([ReferenceString, ReferenceString]));
+            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+        }
+
+        // Helpers.
+        private DefundCommand BuildCommand() =>
+            CommandFactory.Create<DefundCommand>(ioServiceMock.Object, services =>
+            {
+                services.AddSingleton(authServiceMock.Object);
+                services.AddSingleton(gatewayServiceMock.Object);
+            });
     }
 }

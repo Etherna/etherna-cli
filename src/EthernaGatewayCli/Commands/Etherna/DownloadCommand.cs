@@ -14,13 +14,19 @@
 
 using Etherna.CliHelper.Commands.Models;
 using Etherna.GatewayCli.Services;
+using Etherna.Sdk.Users.Gateway.Services;
+using Etherna.SwarmSdk.Models;
 using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Etherna.GatewayCli.Commands.Etherna
 {
     internal sealed class DownloadCommand(
-        IAuthenticationService authService)
+        IAuthenticationService authService,
+        IGatewayService gatewayService)
         : CommandBase<DownloadCommandOptions>
     {
         // Properties.
@@ -30,10 +36,49 @@ namespace Etherna.GatewayCli.Commands.Etherna
         // Protected methods.
         protected override async Task ExecuteAsync(string[] commandArgs)
         {
+            ArgumentNullException.ThrowIfNull(commandArgs);
+
+            // Parse args.
+            if (commandArgs.Length != 1)
+                throw new ArgumentException("Download requires exactly 1 argument");
+            if (!SwarmAddress.TryParse(commandArgs[0], CultureInfo.InvariantCulture, out var address))
+                throw new ArgumentException($"\"{commandArgs[0]}\" is not a valid Swarm address");
+
+            // Authenticate user.
             if (!Options.RunAnonymously)
                 await authService.SignInAsync();
 
-            throw new NotImplementedException();
+            // Download resource.
+            IoService.WriteLine($"Downloading {address}...");
+            await using var file = await gatewayService.GetFileAsync(address);
+
+            //the name the resource declares, or the last segment of its address. Never a directory with it
+            var contentDisposition = file.Headers.ContentDisposition;
+            var fileName = Path.GetFileName((contentDisposition?.FileNameStar ?? contentDisposition?.FileName)?.Trim('"'));
+            if (string.IsNullOrEmpty(fileName))
+                fileName = address.Path.Split(SwarmAddress.Separator, StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ??
+                    address.Reference.ToString();
+
+            var outputPath = Directory.Exists(Options.OutputPath)
+                ? Path.Combine(Options.OutputPath, fileName)
+                : Options.OutputPath;
+            if (File.Exists(outputPath))
+                throw new InvalidOperationException($"Output file \"{outputPath}\" already exists");
+
+            var outputStream = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write);
+            try
+            {
+                await using (outputStream)
+                    await file.Stream.CopyToAsync(outputStream);
+            }
+            catch
+            {
+                //a file saved in part would make the next run refuse to overwrite it
+                File.Delete(outputPath);
+                throw;
+            }
+
+            IoService.WriteLine($"Saved to {outputPath}");
         }
     }
 }
