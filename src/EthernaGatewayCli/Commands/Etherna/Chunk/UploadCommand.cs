@@ -32,7 +32,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
     internal sealed class UploadCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService,
-        IPostageBatchService postageBatchService)
+        IPostageBatchService postageBatchService,
+        TimeProvider timeProvider)
         : CommandBase
     {
         // Consts.
@@ -81,17 +82,17 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             IoService.WriteLine($"Start uploading {chunkFiles.Length} chunks...");
             
             int totalUploaded = 0;
-            var uploadStartDateTime = DateTime.UtcNow;
+            var uploadStartDateTime = timeProvider.GetUtcNow();
             for (int retry = 0; retry < UploadMaxRetry && totalUploaded < chunkFiles.Length; retry++)
             {
                 try
                 {
-                    var lastUpdateDateTime = DateTime.UtcNow;
+                    var lastUpdateDateTime = timeProvider.GetUtcNow();
 
                     // Iterate on chunk batches.
                     while(totalUploaded < chunkFiles.Length)
                     {
-                        var now = DateTime.UtcNow;
+                        var now = timeProvider.GetUtcNow();
                         if (now - lastUpdateDateTime > TimeSpan.FromSeconds(1))
                         {
                             PrintProgressLine(
@@ -132,7 +133,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
                     if (retry + 1 < UploadMaxRetry)
                     {
                         Console.WriteLine("Retry...");
-                        await Task.Delay(UploadRetryTimeSpan);
+                        await Task.Delay(UploadRetryTimeSpan, timeProvider);
                     }
                 }
             }
@@ -144,10 +145,10 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             IoService.WriteLine($"Uploaded {totalUploaded} chunks successfully.");
         }
         
-        private void PrintProgressLine(string message, long uploadedChunks, long totalChunks, DateTime startDateTime)
+        private void PrintProgressLine(string message, long uploadedChunks, long totalChunks, DateTimeOffset startDateTime)
         {
             // Calculate ETA.
-            var elapsedTime = DateTime.UtcNow - startDateTime;
+            var elapsedTime = timeProvider.GetUtcNow() - startDateTime;
             TimeSpan? eta = null;
             var progressStatus = (double)uploadedChunks / totalChunks;
             if (progressStatus != 0)

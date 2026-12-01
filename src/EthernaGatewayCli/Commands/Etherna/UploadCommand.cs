@@ -26,7 +26,8 @@ namespace Etherna.GatewayCli.Commands.Etherna
         IAuthenticationService authService,
         IFileService fileService,
         IGatewayService gatewayService,
-        IPostageBatchService postageBatchService)
+        IPostageBatchService postageBatchService,
+        TimeProvider timeProvider)
         : CommandBase
     {
         // Consts.
@@ -112,7 +113,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                         if (i + 1 < UploadMaxRetry)
                         {
                             Console.WriteLine("Retry...");
-                            await Task.Delay(UploadRetryTimeSpan);
+                            await Task.Delay(UploadRetryTimeSpan, timeProvider);
                         }
                     }
 #pragma warning restore CA1031

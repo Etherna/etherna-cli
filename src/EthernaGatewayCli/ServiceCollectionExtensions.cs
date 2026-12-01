@@ -16,6 +16,7 @@ using Etherna.GatewayCli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Services;
 using Microsoft.Extensions.DependencyInjection;
+using System;
 
 namespace Etherna.GatewayCli
 {
@@ -26,6 +27,9 @@ namespace Etherna.GatewayCli
         {
             // Add http clients.
             services.AddHttpClient();
+
+            // Add singleton services.
+            services.AddSingleton(TimeProvider.System);
 
             // Add transient services.
             services.AddTransient<IAppVersionService, AppVersionService>();

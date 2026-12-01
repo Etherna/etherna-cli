@@ -44,6 +44,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
         private readonly Mock<IIoService> ioServiceMock = new();
         private readonly Mock<IPostageBatchService> postageBatchServiceMock = new();
         private readonly TempDirectory tempDirectory = new();
+        private readonly InstantTimeProvider timeProvider = new();
         private readonly List<SwarmChunk[]> uploadedBatches = [];
 
         // Constructor and dispose.
@@ -208,6 +209,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
                     batchId,
                     It.IsAny<CancellationToken>()),
                 Times.Exactly(2));
+            Assert.Equal([TimeSpan.FromSeconds(5)], timeProvider.Delays);
             ioServiceMock.Verify(io => io.WriteErrorLine("Error uploading chunks"), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine("Uploaded 2 chunks successfully."), Times.Once);
         }
@@ -252,6 +254,9 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
             ioServiceMock.Verify(
                 io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("successfully"))),
                 Times.Never);
+
+            //no wait follows the last attempt
+            Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(5), 9), timeProvider.Delays);
         }
 
         [Fact]
@@ -290,8 +295,12 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
                     It.IsAny<SwarmChunk[]>(),
                     It.IsAny<PostageBatchId>(),
                     It.IsAny<CancellationToken>()))
-                .Callback<SwarmChunk[], PostageBatchId, CancellationToken>((chunks, _, _) => uploadedBatches.Add(chunks))
-                .Returns(() => Task.Delay(TimeSpan.FromSeconds(1.1))); //the progress is printed at most once a second
+                .Callback<SwarmChunk[], PostageBatchId, CancellationToken>((chunks, _, _) =>
+                {
+                    uploadedBatches.Add(chunks);
+                    timeProvider.Advance(TimeSpan.FromSeconds(1.1)); //the progress is printed at most once a second
+                })
+                .Returns(Task.CompletedTask);
             var command = BuildCommand();
 
             // Action.
@@ -367,6 +376,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Chunk
                 services.AddSingleton(authServiceMock.Object);
                 services.AddSingleton(gatewayServiceMock.Object);
                 services.AddSingleton(postageBatchServiceMock.Object);
+                services.AddSingleton<TimeProvider>(timeProvider);
             });
 
         /// <summary>
