@@ -14,11 +14,14 @@
 
 using Etherna.CliHelper.Services;
 using Etherna.GatewayCli.Services;
+using Etherna.Sdk.Users.Gateway.Clients;
 using Etherna.Sdk.Users.Gateway.Services;
+using Etherna.SwarmSdk;
 using Etherna.SwarmSdk.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using System;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,6 +39,7 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         private readonly Mock<IGatewayService> gatewayServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
         private readonly SwarmReference reference = new(ReferenceString);
+        private readonly Mock<ISwarmClient> swarmClientMock = new();
 
         // Constructor.
         public DefundCommandTest()
@@ -55,6 +59,29 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
             // Assert.
             Assert.Equal("RESOURCE_REF", command.CommandArgsHelpString);
             Assert.Equal("Defund resource traffic to everyone", command.Description);
+        }
+
+        [Fact]
+        public async Task RunAsync_CompletesWithoutDefundingInDryMode()
+        {
+            // Setup.
+            var ethernaGatewayClientMock = new Mock<IEthernaUserGatewayClient>();
+            var swarmClient = FakeNode.BuildSwarmClient(
+                SwarmClients.Beehive,
+                HttpStatusCode.InternalServerError,
+                """{"code":500,"message":"Internal Server Error"}""",
+                isDryMode: true);
+            var command = BuildCommand(
+                new GatewayService(ethernaGatewayClientMock.Object, swarmClient),
+                swarmClient);
+
+            // Action.
+            await command.RunAsync([ReferenceString]);
+
+            // Assert.
+            ethernaGatewayClientMock.VerifyNoOtherCalls();
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic defunded"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Resource traffic was not funded by the user"), Times.Never);
         }
 
         [Fact]
@@ -162,11 +189,14 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
         }
 
         // Helpers.
-        private DefundCommand BuildCommand() =>
+        private DefundCommand BuildCommand() => BuildCommand(gatewayServiceMock.Object, swarmClientMock.Object);
+
+        private DefundCommand BuildCommand(IGatewayService gatewayService, ISwarmClient swarmClient) =>
             CommandFactory.Create<DefundCommand>(ioServiceMock.Object, services =>
             {
                 services.AddSingleton(authServiceMock.Object);
-                services.AddSingleton(gatewayServiceMock.Object);
+                services.AddSingleton(gatewayService);
+                services.AddSingleton(swarmClient);
             });
     }
 }

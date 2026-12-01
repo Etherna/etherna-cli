@@ -78,6 +78,19 @@ namespace Etherna.GatewayCli.Commands
         }
 
         [Theory]
+        [InlineData(1, "--dry", "chunk", "create", "missing-source", "chunks")]
+        [InlineData(0, "chunk", "create", "missing-source", "chunks")]
+        public async Task RunAsync_PrintsThatTheRunIsDryOnlyInDryMode(int expectedPrints, params string[] args)
+        {
+            // Setup.
+            var command = BuildCommand(args);
+
+            // Assert.
+            await AssertSubCommandRunAsync(command, args);
+            ioServiceMock.Verify(io => io.WriteLine("Dry Run"), Times.Exactly(expectedPrints));
+        }
+
+        [Theory]
         [InlineData]
         [InlineData("-h")]
         [InlineData("--help")]
@@ -99,6 +112,7 @@ namespace Etherna.GatewayCli.Commands
                     help.Contains("  -k, --api-key string         Api Key (optional)") &&
                     help.Contains("      --api-key-file string    Read the Api Key from a file") &&
                     help.Contains("      --bee                    Use bee API") &&
+                    help.Contains("      --dry                    Run in dry mode. Any action on swarm gateway is performed read-only") &&
                     help.Contains("      --gateway-url string     Custom gateway url") &&
                     help.Contains("  -i, --ignore-update          Ignore new versions of EthernaGatewayCli") &&
                     help.Contains("  --api-key, --api-key-file are mutual exclusive.") &&
@@ -136,6 +150,7 @@ namespace Etherna.GatewayCli.Commands
 
         [Theory]
         [InlineData("chunk", "create", "--bee", "source", "chunks")]
+        [InlineData("chunk", "create", "--dry", "source", "chunks")]
         [InlineData("chunk", "--gateway-url", "http://localhost:1633/", "create", "source", "chunks")]
         [InlineData("chunk", "create", "-k", "id.secret", "source", "chunks")]
         [InlineData("chunk", "create", "--api-key-file", "key.txt", "source", "chunks")]
@@ -149,7 +164,7 @@ namespace Etherna.GatewayCli.Commands
             // Assert.
             var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args));
             Assert.Equal(
-                "--api-key, --api-key-file, --bee and --gateway-url are accepted only before the first command",
+                "--api-key, --api-key-file, --bee, --dry and --gateway-url are accepted only before the first command",
                 exception.Message);
             appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Never);
             chunkServiceMock.VerifyNoOtherCalls();

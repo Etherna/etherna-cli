@@ -39,7 +39,7 @@ namespace Etherna.GatewayCli
              * Arguments are parsed twice: once here upfront, and again with full validation inside
              * EthernaCommand.RunAsync. This is still required because some service registrations
              * need parsed root options (the api key, or its file, handed to the authentication
-             * service, the gateway client compatibility and url).
+             * service, the gateway client compatibility, dry mode and url).
              * To be removed when options parsed by commands become accessible from DI (CliHelper
              * evolution), and the gateway client registration can read its settings lazily (SDK).
              */
@@ -102,6 +102,7 @@ namespace Etherna.GatewayCli
                 });
             ethernaClientsBuilder.AddEthernaGatewayClient(
                 apiCompatibility: ethernaCommandOptions.UseBeeApi.IsFound ? SwarmClients.Bee : SwarmClients.Beehive,
+                dryMode: ethernaCommandOptions.IsDryRun.IsFound,
 #if DEVENV
                 gatewayBaseUrl: ethernaCommandOptions.CustomGatewayUrl.Value ?? "http://localhost:1633/"
 #else

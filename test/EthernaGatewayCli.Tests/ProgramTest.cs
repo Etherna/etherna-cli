@@ -55,7 +55,7 @@ namespace Etherna.GatewayCli
             // Action.
             await Program.Main(
             [
-                .. apiKeyArgs, "--bee", "--gateway-url", "http://localhost:1633/", "--ignore-update",
+                .. apiKeyArgs, "--bee", "--dry", "--gateway-url", "http://localhost:1633/", "--ignore-update",
                 "chunk", "create", "--help"
             ]);
 

@@ -31,6 +31,7 @@ Options:
   -k, --api-key string         Api Key (optional)
       --api-key-file string    Read the Api Key from a file
       --bee                    Use bee API
+      --dry                    Run in dry mode. Any action on swarm gateway is performed read-only
       --gateway-url string     Custom gateway url
   -i, --ignore-update          Ignore new versions of EthernaGatewayCli
 
