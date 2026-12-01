@@ -146,6 +146,7 @@ namespace Etherna.GatewayCli.Commands
             Assert.Null(options.ApiKeyFilePath.Value);
             Assert.Null(options.CustomGatewayUrl.Value);
             Assert.False(options.IgnoreUpdate.IsFound);
+            Assert.False(options.IsDryRun.IsFound);
             Assert.False(options.UseBeeApi.IsFound);
         }
 

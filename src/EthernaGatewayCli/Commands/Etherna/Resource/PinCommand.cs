@@ -15,6 +15,7 @@
 using Etherna.CliHelper.Commands.Models;
 using Etherna.GatewayCli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
+using Etherna.SwarmSdk;
 using System;
 using System.Threading.Tasks;
 
@@ -22,7 +23,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
 {
     internal sealed class PinCommand(
         IAuthenticationService authService,
-        IGatewayService gatewayService)
+        IGatewayService gatewayService,
+        ISwarmClient swarmClient)
         : CommandBase
     {
         // Properties.
@@ -42,8 +44,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
             // Pin resource.
             IoService.WriteLine($"Pinning resource {resourceRef}...");
 
-            //false when the gateway doesn't find the resource
-            if (!await gatewayService.CreatePinAsync(resourceRef))
+            //false when the gateway doesn't find the resource, and in dry mode, where nothing is asked to it
+            if (!await gatewayService.CreatePinAsync(resourceRef) && !swarmClient.IsDryMode)
                 throw new InvalidOperationException(
                     $"Can't pin resource {resourceRef}: the gateway doesn't find it");
 

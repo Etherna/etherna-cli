@@ -31,7 +31,16 @@ namespace Etherna.GatewayCli
         public static IGatewayService BuildGatewayService(
             SwarmClients apiCompatibility,
             HttpStatusCode statusCode,
-            string content)
+            string content) =>
+            new GatewayService(
+                new Mock<IEthernaUserGatewayClient>().Object,
+                BuildSwarmClient(apiCompatibility, statusCode, content));
+
+        public static ISwarmClient BuildSwarmClient(
+            SwarmClients apiCompatibility,
+            HttpStatusCode statusCode,
+            string content,
+            bool isDryMode = false)
         {
             var httpClient = new HttpClient(new StubHttpMessageHandler(_ =>
                 new HttpResponseMessage(statusCode) { Content = new StringContent(content) }))
@@ -39,9 +48,7 @@ namespace Etherna.GatewayCli
                 Timeout = TimeSpan.FromMinutes(30) //as the program configures it
             };
 
-            return new GatewayService(
-                new Mock<IEthernaUserGatewayClient>().Object,
-                new SwarmClient(new Uri("http://node.test/"), apiCompatibility, httpClient));
+            return new SwarmClient(new Uri("http://node.test/"), apiCompatibility, httpClient, isDryMode);
         }
     }
 }

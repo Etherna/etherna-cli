@@ -15,6 +15,7 @@
 using Etherna.CliHelper.Commands.Models;
 using Etherna.GatewayCli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
+using Etherna.SwarmSdk;
 using System;
 using System.Threading.Tasks;
 
@@ -22,7 +23,8 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
 {
     internal sealed class DefundCommand(
         IAuthenticationService authService,
-        IGatewayService gatewayService)
+        IGatewayService gatewayService,
+        ISwarmClient swarmClient)
         : CommandBase
     {
         // Properties.
@@ -42,8 +44,9 @@ namespace Etherna.GatewayCli.Commands.Etherna.Resource
             // Defund resource traffic.
             IoService.WriteLine($"Defunding traffic of resource {resourceRef}...");
 
-            //false when there is nothing to remove: the user is not funding the traffic of the resource
-            IoService.WriteLine(await gatewayService.DefundResourceDownloadAsync(resourceRef)
+            //false when there is nothing to remove: the user is not funding the traffic of the resource.
+            //Also in dry mode, where nothing is asked to the gateway
+            IoService.WriteLine(await gatewayService.DefundResourceDownloadAsync(resourceRef) || swarmClient.IsDryMode
                 ? "Resource traffic defunded"
                 : "Resource traffic was not funded by the user");
         }

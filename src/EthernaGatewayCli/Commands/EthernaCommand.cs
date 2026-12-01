@@ -44,14 +44,18 @@ namespace Etherna.GatewayCli.Commands
             if (Options.ApiKey.Value != startupOptions.ApiKey.Value ||
                 Options.ApiKeyFilePath.Value != startupOptions.ApiKeyFilePath.Value ||
                 Options.CustomGatewayUrl.Value != startupOptions.CustomGatewayUrl.Value ||
+                Options.IsDryRun.IsFound != startupOptions.IsDryRun.IsFound ||
                 Options.UseBeeApi.IsFound != startupOptions.UseBeeApi.IsFound)
                 throw new ArgumentException(
-                    "--api-key, --api-key-file, --bee and --gateway-url are accepted only before the first command");
+                    "--api-key, --api-key-file, --bee, --dry and --gateway-url are accepted only before the first command");
             
             // Check for new versions.
             var newVersionAvailable = await appVersionService.CheckNewVersionAsync();
             if (newVersionAvailable && !Options.IgnoreUpdate.IsFound)
                 return;
+
+            if (Options.IsDryRun.IsFound)
+                IoService.WriteLine("Dry Run");
             
             await ExecuteSubCommandAsync(commandArgs);
         }
