@@ -242,7 +242,7 @@ namespace Etherna.GatewayCli
         private static string FindRepositoryPath()
         {
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "EthernaGatewayCli.sln")))
+            while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "EthernaCli.sln")))
                 directory = directory.Parent;
             return directory?.FullName ?? throw new InvalidOperationException("Can't find the repository");
         }

@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\EthernaGatewayCli\EthernaGatewayCli.csproj" />
+    <ProjectReference Include="..\..\src\EthernaCli\EthernaCli.csproj" />
   </ItemGroup>
 
 </Project>

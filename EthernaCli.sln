@@ -1,6 +1,6 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EthernaGatewayCli", "src\EthernaGatewayCli\EthernaGatewayCli.csproj", "{F348B863-6892-45AD-AC33-3AD833A14BBB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EthernaCli", "src\EthernaCli\EthernaCli.csproj", "{F348B863-6892-45AD-AC33-3AD833A14BBB}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{D3B7E18B-46F8-4072-9D14-801FDB15868C}"
 	ProjectSection(SolutionItems) = preProject
@@ -20,7 +20,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{061B4436-4F7
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "test", "test", "{0C88DD14-F956-CE84-757C-A364CCF449FC}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EthernaGatewayCli.Tests", "test\EthernaGatewayCli.Tests\EthernaGatewayCli.Tests.csproj", "{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EthernaCli.Tests", "test\EthernaCli.Tests\EthernaCli.Tests.csproj", "{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

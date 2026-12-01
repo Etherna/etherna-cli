@@ -14,7 +14,7 @@
 
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("EthernaGatewayCli.Tests")]
+[assembly: InternalsVisibleTo("EthernaCli.Tests")]
 
 //the assembly of the proxies Moq generates, to mock the internal interfaces
 [assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]
