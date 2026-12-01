@@ -112,7 +112,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                         
                         if (i + 1 < UploadMaxRetry)
                         {
-                            Console.WriteLine("Retry...");
+                            IoService.WriteLine("Retry...");
                             await Task.Delay(UploadRetryTimeSpan, timeProvider);
                         }
                     }
