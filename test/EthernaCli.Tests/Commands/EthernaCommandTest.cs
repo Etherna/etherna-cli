@@ -1,22 +1,22 @@
 // Copyright 2024-present Etherna SA
-// This file is part of Etherna Gateway CLI.
+// This file is part of Etherna CLI.
 // 
-// Etherna Gateway CLI is free software: you can redistribute it and/or modify it under the terms of the
+// Etherna CLI is free software: you can redistribute it and/or modify it under the terms of the
 // GNU Affero General Public License as published by the Free Software Foundation,
 // either version 3 of the License, or (at your option) any later version.
 // 
-// Etherna Gateway CLI is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// Etherna CLI is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 // without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU Affero General Public License for more details.
 // 
-// You should have received a copy of the GNU Affero General Public License along with Etherna Gateway CLI.
+// You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper;
 using Etherna.CliHelper.Services;
-using Etherna.GatewayCli.Commands.Etherna;
-using Etherna.GatewayCli.Commands.Etherna.Chunk;
-using Etherna.GatewayCli.Services;
+using Etherna.Cli.Commands.Etherna;
+using Etherna.Cli.Commands.Etherna.Chunk;
+using Etherna.Cli.Services;
 using Etherna.SwarmSdk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -25,7 +25,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Etherna.GatewayCli.Commands
+namespace Etherna.Cli.Commands
 {
     public class EthernaCommandTest
     {
@@ -45,8 +45,8 @@ namespace Etherna.GatewayCli.Commands
             // Assert.
             Assert.Equal("etherna", command.Name);
             Assert.True(command.IsRootCommand);
-            Assert.StartsWith("A CLI interface to the Etherna Gateway.", command.Description, StringComparison.Ordinal);
-            Assert.Contains("https://github.com/Etherna/etherna-gateway-cli", command.Description);
+            Assert.StartsWith("A CLI interface to Etherna services.", command.Description, StringComparison.Ordinal);
+            Assert.Contains("https://github.com/Etherna/etherna-cli", command.Description);
         }
 
         [Fact]
@@ -114,7 +114,7 @@ namespace Etherna.GatewayCli.Commands
                     help.Contains("      --bee                    Use bee API") &&
                     help.Contains("      --dry                    Run in dry mode. Any action on swarm gateway is performed read-only") &&
                     help.Contains("      --gateway-url string     Custom gateway url") &&
-                    help.Contains("  -i, --ignore-update          Ignore new versions of EthernaGatewayCli") &&
+                    help.Contains("  -i, --ignore-update          Ignore new versions of Etherna CLI") &&
                     help.Contains("  --api-key, --api-key-file are mutual exclusive.") &&
                     help.Contains("Run 'etherna COMMAND -h' or 'etherna COMMAND --help' for more information on a command."))),
                 Times.Once);

@@ -1,28 +1,28 @@
 ﻿// Copyright 2024-present Etherna SA
-// This file is part of Etherna Gateway CLI.
+// This file is part of Etherna CLI.
 // 
-// Etherna Gateway CLI is free software: you can redistribute it and/or modify it under the terms of the
+// Etherna CLI is free software: you can redistribute it and/or modify it under the terms of the
 // GNU Affero General Public License as published by the Free Software Foundation,
 // either version 3 of the License, or (at your option) any later version.
 // 
-// Etherna Gateway CLI is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// Etherna CLI is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 // without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU Affero General Public License for more details.
 // 
-// You should have received a copy of the GNU Affero General Public License along with Etherna Gateway CLI.
+// You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper;
 using Etherna.CliHelper.Services;
-using Etherna.GatewayCli.Commands;
-using Etherna.GatewayCli.Services;
+using Etherna.Cli.Commands;
+using Etherna.Cli.Services;
 using Etherna.Sdk.Users;
 using Etherna.SwarmSdk;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Threading.Tasks;
 
-namespace Etherna.GatewayCli
+namespace Etherna.Cli
 {
     internal sealed class Program
     {
@@ -86,7 +86,7 @@ namespace Etherna.GatewayCli
             
             // Register etherna service clients.
             var ethernaClientsBuilder = services.AddEthernaUserClients(
-                CommonConsts.EthernaGatewayCliClientId,
+                CommonConsts.EthernaCliClientId,
                 null,
                 11430,
                 ApiScopes,

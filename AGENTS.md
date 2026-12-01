@@ -1,20 +1,20 @@
-# Etherna Gateway CLI
+# Etherna CLI
 
-Etherna Gateway CLI is a **.NET console application** (assembly name **`etherna`**, not a library) to interact with the Etherna Gateway. Commands: `chunk` (create swarm chunks locally, upload chunks from a directory), `download` (download a resource from Swarm), `postage` (create/inspect postage batches), `resource` (pin/unpin Swarm resources, fund/defund their download traffic, list them), `upload` (upload files and directories to Swarm, buying postage batches as needed). It authenticates users against the Etherna SSO server through the EthernaSdk clients.
+Etherna CLI is a **.NET console application** (assembly name **`etherna`**, not a library) to interact with the Etherna services. Today its commands are the ones of the Etherna Gateway: `chunk` (create swarm chunks locally, upload chunks from a directory), `download` (download a resource from Swarm), `postage` (create/inspect postage batches), `resource` (pin/unpin Swarm resources, fund/defund their download traffic, list them), `upload` (upload files and directories to Swarm, buying postage batches as needed). It authenticates users against the Etherna SSO server through the EthernaSdk clients.
 
 ## Build, run, test
 
 Target framework is **.NET 10** with `TreatWarningsAsErrors=true` and `AnalysisMode=AllEnabledByDefault` (and `Nullable=enable`, `EnableNETAnalyzers=true`) — warnings break the build. `InvariantGlobalization=true` is set on the executable.
 
 ```bash
-dotnet restore EthernaGatewayCli.sln
-dotnet build EthernaGatewayCli.sln -c Release
-dotnet test  EthernaGatewayCli.sln -c Release                             # runs the xUnit test project
-dotnet run --project src/EthernaGatewayCli -- --help                      # root help text
-dotnet run --project src/EthernaGatewayCli -- postage create -d 20 -t 365 # example command
+dotnet restore EthernaCli.sln
+dotnet build EthernaCli.sln -c Release
+dotnet test  EthernaCli.sln -c Release                             # runs the xUnit test project
+dotnet run --project src/EthernaCli -- --help                      # root help text
+dotnet run --project src/EthernaCli -- postage create -d 20 -t 365 # example command
 ```
 
-`dotnet build` (warnings-as-errors) and `dotnet test` are the verification steps. The tests are in `test/EthernaGatewayCli.Tests`, which mirrors the `src/EthernaGatewayCli` folder layout: a change of the code comes with its tests, following the testing conventions below. A red test is an open bug tracked on Jira (see **Open bugs** in the testing conventions), not a broken build.
+`dotnet build` (warnings-as-errors) and `dotnet test` are the verification steps. The tests are in `test/EthernaCli.Tests`, which mirrors the `src/EthernaCli` folder layout: a change of the code comes with its tests, following the testing conventions below. A red test is an open bug tracked on Jira (see **Open bugs** in the testing conventions), not a broken build.
 
 The project takes a `FrameworkReference` to `Microsoft.AspNetCore.App` (needed by the SDK's native "code" auth flow), so the ASP.NET Core Runtime is a runtime prerequisite alongside the .NET Runtime — release packages also ship in a `selfcontained` variant. Both are the ones of the major version of the target framework: the project sets no `RollForward`, so a framework-dependent package doesn't start on a machine with only an earlier or a later major version.
 
@@ -24,7 +24,7 @@ The **`Debug-DevEnv`** build configuration defines the `DEVENV` constant, which 
 
 ## Architecture
 
-Solution `EthernaGatewayCli.sln`: the source project **`src/EthernaGatewayCli`** (root namespace `Etherna.GatewayCli`; project folder named `EthernaGatewayCli`, assembly `etherna`) and its test project **`test/EthernaGatewayCli.Tests`** (xUnit + Moq, same root namespace). Under the root, the namespace mirrors the folder path.
+Solution `EthernaCli.sln`: the source project **`src/EthernaCli`** (root namespace `Etherna.Cli`; project folder named `EthernaCli`, assembly `etherna`) and its test project **`test/EthernaCli.Tests`** (xUnit + Moq, same root namespace). Under the root, the namespace mirrors the folder path.
 
 - `Program.cs` — the entry point: pre-parses the root options, wires DI (`AddCoreServices` + the CliHelper command tree + the EthernaSdk clients), then resolves and runs `EthernaCommand`.
 - `Commands/` — the command tree, organized by domain: `EthernaCommand` (root, with `EthernaCommandOptions` holding the global options) and `Commands/Etherna/` with `ChunkCommand` (+ `Chunk/`), `DownloadCommand`, `PostageCommand` (+ `Postage/`), `ResourceCommand` (+ `Resource/`), `UploadCommand`.
@@ -36,7 +36,7 @@ Solution `EthernaGatewayCli.sln`: the source project **`src/EthernaGatewayCli`**
 
 - **Commands come from `Etherna.CliHelper`.** Each command is an `internal sealed class` extending `CommandBase`, overriding `Description` and `ExecuteAsync(string[] commandArgs)`. A command with options or arguments holds them, overriding `Options` and `Arguments` with their type and a single instance: `public override UploadCommandOptions Options { get; } = new();`. CliHelper sets them from the args, and verifies them, before any command of the path runs. The command tree is registered in `Program.cs` via `AddCliHelper<ConsoleIoService>().AddCommand<…>(subCommands => …)` — a new command must be added there, in its domain folder. Help text is generated by CliHelper; there are no manual help strings.
 - **Options and arguments are typed properties.** A `<Command>Options` class extends `CommandOptionsBase`, a `<Command>Arguments` class `CommandArgumentsBase`. Every option and every argument is a property holding its definition with `{ get; } = new(...)`, one per line, in the order the help lists them (for the arguments, the order they take the args): `CommandOption` for a flag (`IsFound`), `CommandOption<T>` and `CommandArgument<T>` for a value CliHelper converts to `T` (`Value`, or `Values` for a variadic argument), `CommandEnumOption<TEnum>` for an enum, `CommandConvertedOption<T>` for a conversion of the program. An option is affirmative: it says what the command does, never what it doesn't (`--pin`, not `--no-pin`), so a flag is off by default and the command passes its `IsFound` as it is. The Swarm value types are `IParsable<T>`, so an id is declared with its type (`CommandOption<PostageBatchId>`, `CommandArgument<SwarmReference>`) and never parsed by hand: a value that can't be converted is reported by CliHelper, before any command runs. A path given by the user is a plain `string`, used as it arrives: expanding a leading `~` is the job of the shell, and a quoted `"~/x"` names a directory called `~`, as for every other tool, so CliHelper's `PathResolver` is not used on the args. A value in a unit keeps the unit in its name (`TtlDays`, `AmountPlur`), and the command converts it. `Requirements` reference the properties (`new MinValueOptionRequirement<int>(TtlDays, 1)`), so the compiler checks them. Validation belongs there, not in the command body: a command only checks by hand that it receives no args when it declares no arguments.
-- **Etherna clients come from the EthernaSdk builders.** `AddEthernaUserClients` registers both authentication flows together; `AuthenticationService` chooses the flow at sign-in time through `AuthenticationServiceOptions`: without an api key the "code" grant flow opens a browser login (local redirect on port 11430), with it the api-key flow is used. The api key is the arg of `-k/--api-key`, or the content of the file named by `--api-key-file`, which keeps it out of the command line: the two options are mutually exclusive. The file is read at sign-in time, so only by a command that signs in, and its content is trimmed; a path that is not an existing file is reported as a mistake in the args. Then `AddEthernaGatewayClient` registers `IGatewayService`, with `apiCompatibility` driven by `--bee` (Bee vs Beehive API), `dryMode` by `--dry` and `gatewayBaseUrl` by `--gateway-url`, which its option accepts only as an absolute http or https url.
+- **Etherna clients come from the EthernaSdk builders.** `AddEthernaUserClients` registers both authentication flows together; `AuthenticationService` chooses the flow at sign-in time through `AuthenticationServiceOptions`: without an api key the "code" grant flow opens a browser login (local redirect on port 11430), with it the api-key flow is used. The browser login runs as the client `CommonConsts.EthernaCliClientId`, a native app the SSO server keeps on its db and not in its code: it is defined from the developer editor of the SSO, where its redirect (`http://127.0.0.1:11430`) and its scopes are changed, and a local SSO needs a client with the same id for a `Debug-DevEnv` build to sign in. The api key is the arg of `-k/--api-key`, or the content of the file named by `--api-key-file`, which keeps it out of the command line: the two options are mutually exclusive. The file is read at sign-in time, so only by a command that signs in, and its content is trimmed; a path that is not an existing file is reported as a mistake in the args. Then `AddEthernaGatewayClient` registers `IGatewayService`, with `apiCompatibility` driven by `--bee` (Bee vs Beehive API), `dryMode` by `--dry` and `gatewayBaseUrl` by `--gateway-url`, which its option accepts only as an absolute http or https url.
 - **`Program.Main` parses root options before building the service provider** (see the `WORKAROUND` comment in `Program.cs` — an open workaround to be resolved, not a pattern to extend): some registrations still need parsed root options (the api key, or its file, handed to `AuthenticationServiceOptions`, the gateway client compatibility, dry mode and base url), so `EthernaCommandOptions.ParseArgs` runs upfront, on a `SilentIoService`, and args are parsed a second time inside `EthernaCommand.RunAsync(args)`. An `ArgumentException` of the upfront parse is ignored: it means something else than a root option at the start of the args, like a help request, or a mistake, and `RunAsync` reports the real mistakes, once. CliHelper accepts the options of a command anywhere after it, while the upfront parse reads only those preceding the first command: `EthernaCommand` receives the upfront-parsed options and rejects `--api-key`, `--api-key-file`, `--bee`, `--dry` and `--gateway-url` given later, instead of silently ignoring them. Removing it requires CliHelper exposing command-parsed options through DI, and a deferred `AddEthernaGatewayClient` configuration in the SDK.
 - **`--dry` runs a command without writing on the gateway.** The option is the dry mode of the SDK client (`ISwarmClient.IsDryMode`), and it is the SDK that skips the writes: the purchase of a postage batch, the uploads, the pins and the traffic fundings, with their removals. It answers each of them with the zero value of what it returns, like the zero batch id and the zero reference, and the command goes on as when the write succeeds. The reads still reach the gateway, and the sign-in is the real one. `EthernaCommand` writes `Dry Run` before the sub command. A command reads the dry mode from the client only where the zero value is also the answer of a failure: the `false` of `resource pin` (the resource not found) and of `resource defund` (the traffic not funded). A new write goes through `IGatewayService`, or checks the dry mode itself.
 - **Authentication is explicit per command.** A command requiring an authenticated user calls `await authService.SignInAsync()` at the start of its `ExecuteAsync`. What the gateway serves to anonymous users is read without a sign-in: `postage info` never signs in, `download` skips it with `-a/--anon`.
@@ -54,7 +54,7 @@ Solution `EthernaGatewayCli.sln`: the source project **`src/EthernaGatewayCli`**
 
 ## Issue tracker
 
-Bugs and features are tracked in Jira project **EGC** (https://etherna.atlassian.net/projects/EGC). Branch names follow `feature/EGC-<id>-<slug>` / `improve/EGC-<id>-<slug>` / `fix/EGC-<id>-<slug>` — match this when creating branches. `dev` is the integration branch, `main` is stable; stable releases are tagged `v<version>` (which triggers the publish workflow).
+Bugs and features are tracked in Jira project **ECLI** (https://etherna.atlassian.net/projects/ECLI). Branch names follow `feature/ECLI-<id>-<slug>` / `improve/ECLI-<id>-<slug>` / `fix/ECLI-<id>-<slug>` — match this when creating branches. `dev` is the integration branch, `main` is stable; stable releases are tagged `v<version>` (which triggers the publish workflow).
 
 # Coding Style
 
@@ -79,9 +79,9 @@ Bugs and features are tracked in Jira project **EGC** (https://etherna.atlassian
 - **Properties**: PascalCase (`Depth`, `IgnoreUpdate`, `UseBeeApi`)
 - **Private fields**: `_camelCase` only when backing a same-named property; otherwise plain `camelCase`
 - **Primary constructor parameters**: `camelCase` without underscore
-- **Constants**: PascalCase (`EthernaGatewayCliClientId`, `HttpClientName`)
+- **Constants**: PascalCase (`EthernaCliClientId`, `HttpClientName`)
 - **Enums**: PascalCase type and members
-- **Namespaces**: `Etherna.GatewayCli.<Feature>` mirroring the folder under the root namespace (e.g. `Etherna.GatewayCli.Commands.Etherna.Postage`)
+- **Namespaces**: `Etherna.Cli.<Feature>` mirroring the folder under the root namespace (e.g. `Etherna.Cli.Commands.Etherna.Postage`)
 - **Commands**: `<Action>Command` pattern
 - **Options and arguments classes**: `<Command>Options` and `<Command>Arguments` suffix (`CreateCommandOptions`, `UploadCommandArguments`); arguments shared by more commands are named after what they hold (`ResourceRefArguments`)
 - **DTOs**: `Dto` suffix (`GitReleaseVersionDto`)
@@ -89,7 +89,7 @@ Bugs and features are tracked in Jira project **EGC** (https://etherna.atlassian
 ## Code Organization
 
 - One class per file, filename matches class name
-- Namespace mirrors folder structure exactly (under the `Etherna.GatewayCli` root namespace)
+- Namespace mirrors folder structure exactly (under the `Etherna.Cli` root namespace)
 - Block-scoped namespaces: `namespace X { ... }` — NOT file-scoped
 - Using directives at the top of the file, before the namespace block, always alphabetically ordered and kept to the minimum necessary
 - No global usings — each file declares its own imports
@@ -195,7 +195,7 @@ Options and arguments classes use their own sections: `// Options.` or `// Argum
 
 ## Testing (xUnit + Moq)
 
-`test/EthernaGatewayCli.Tests` mirrors `src/EthernaGatewayCli`. The conventions are the ones of the other Etherna repos:
+`test/EthernaCli.Tests` mirrors `src/EthernaCli`. The conventions are the ones of the other Etherna repos:
 
 - One `<Class>Test` class for each class under test, in the same namespace and at the same path of the class
 - `[Fact]` for basic tests, `[Theory]` with `[InlineData]`/`[MemberData]` for parameterized cases

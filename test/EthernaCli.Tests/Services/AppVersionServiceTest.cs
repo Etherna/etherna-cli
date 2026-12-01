@@ -1,15 +1,15 @@
 // Copyright 2024-present Etherna SA
-// This file is part of Etherna Gateway CLI.
+// This file is part of Etherna CLI.
 // 
-// Etherna Gateway CLI is free software: you can redistribute it and/or modify it under the terms of the
+// Etherna CLI is free software: you can redistribute it and/or modify it under the terms of the
 // GNU Affero General Public License as published by the Free Software Foundation,
 // either version 3 of the License, or (at your option) any later version.
 // 
-// Etherna Gateway CLI is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// Etherna CLI is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 // without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU Affero General Public License for more details.
 // 
-// You should have received a copy of the GNU Affero General Public License along with Etherna Gateway CLI.
+// You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Services;
@@ -24,7 +24,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Etherna.GatewayCli.Services
+namespace Etherna.Cli.Services
 {
     public class AppVersionServiceTest
     {
@@ -47,7 +47,7 @@ namespace Etherna.GatewayCli.Services
             var request = Assert.Single(requests);
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Equal(
-                "https://api.github.com/repos/Etherna/etherna-gateway-cli/releases",
+                "https://api.github.com/repos/Etherna/etherna-cli/releases",
                 request.RequestUri!.ToString());
             Assert.NotEmpty(request.Headers.UserAgent); //GitHub refuses the requests without it
         }
@@ -196,7 +196,7 @@ namespace Etherna.GatewayCli.Services
             await appVersionService.CheckNewVersionAsync();
 
             // Assert.
-            ioServiceMock.Verify(io => io.WriteLine($"Etherna Gateway CLI (v{GetAssemblyFileVersion()})"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"Etherna CLI (v{GetAssemblyFileVersion()})"), Times.Once);
         }
 
         [Fact]
@@ -256,7 +256,7 @@ namespace Etherna.GatewayCli.Services
             };
 
         private static string BuildReleaseUrl(string tag) =>
-            $"https://github.com/Etherna/etherna-gateway-cli/releases/tag/{tag}";
+            $"https://github.com/Etherna/etherna-cli/releases/tag/{tag}";
 
         private static Version GetAssemblyFileVersion() =>
             new(typeof(AppVersionService).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()!.Version);
