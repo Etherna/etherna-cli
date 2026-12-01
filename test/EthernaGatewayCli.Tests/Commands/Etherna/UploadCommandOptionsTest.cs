@@ -90,16 +90,16 @@ namespace Etherna.GatewayCli.Commands.Etherna
         }
 
         [Fact]
-        public void ParseArgs_SetsTheNoPin()
+        public void ParseArgs_SetsThePin()
         {
             // Setup.
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs(["--no-pin"], ioServiceMock.Object);
+            options.ParseArgs(["--pin"], ioServiceMock.Object);
 
             // Assert.
-            Assert.True(options.NoPin.IsFound);
+            Assert.True(options.Pin.IsFound);
         }
 
         [Fact]
@@ -164,8 +164,8 @@ namespace Etherna.GatewayCli.Commands.Etherna
             Assert.False(options.NewPostageAutoPurchase.IsFound);
             Assert.Null(options.NewPostageLabel.Value);
             Assert.Equal(365, options.NewPostageTtlDays.Value);
-            Assert.False(options.NoPin.IsFound);
             Assert.False(options.OfferDownload.IsFound);
+            Assert.False(options.Pin.IsFound);
             Assert.Equal(RedundancyLevel.None, options.RedundancyLevel.Value);
             Assert.False(options.UsePostageBatchId.IsFound);
         }

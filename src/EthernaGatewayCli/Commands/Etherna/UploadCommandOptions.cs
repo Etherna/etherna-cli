@@ -32,7 +32,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
         public CommandOption<string> NewPostageLabel { get; } = new("-l", "--label", "Label of new postage batch");
         public CommandOption<int> NewPostageTtlDays { get; } = new("-t", "--ttl", $"TTL (days) of new postage batch (default: {DefaultPostageBatchTtlDays} days)", DefaultPostageBatchTtlDays);
         public CommandOption OfferDownload { get; } = new("-f", "--fund-traffic", "Fund resource traffic to everyone");
-        public CommandOption NoPin { get; } = new(null, "--no-pin", "Don't pin resource (pinning enabled by default)");
+        public CommandOption Pin { get; } = new(null, "--pin", "Pin resource");
 
         // Requirements.
         public override IEnumerable<OptionRequirementBase> Requirements =>
