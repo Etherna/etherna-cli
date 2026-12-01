@@ -16,6 +16,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.Versioning;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -219,6 +221,21 @@ namespace Etherna.GatewayCli
             //on the standard error, which leaves the output to the data
             Assert.Equal(expectedMessage, error.ToString().Trim());
             Assert.Equal("", output.ToString());
+        }
+
+        [Fact]
+        public async Task Readme_AsksForTheRuntimesOfTheTargetFramework()
+        {
+            // Setup.
+            var readme = await File.ReadAllTextAsync(Path.Combine(FindRepositoryPath(), "README.md"));
+            var frameworkVersion = new FrameworkName(
+                typeof(Program).Assembly.GetCustomAttribute<TargetFrameworkAttribute>()!.FrameworkName).Version;
+            var downloadUrl = $"https://dotnet.microsoft.com/download/dotnet/{frameworkVersion.ToString(2)}";
+
+            // Assert.
+            //a framework dependent package starts only on the runtimes of this major version
+            Assert.Contains($"[.NET {frameworkVersion.Major} Runtime]({downloadUrl})", readme);
+            Assert.Contains($"[ASP.NET Core {frameworkVersion.Major} Runtime]({downloadUrl})", readme);
         }
 
         // Helpers.

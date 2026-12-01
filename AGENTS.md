@@ -16,7 +16,7 @@ dotnet run --project src/EthernaGatewayCli -- postage create -d 20 -t 365 # exam
 
 `dotnet build` (warnings-as-errors) and `dotnet test` are the verification steps. The tests are in `test/EthernaGatewayCli.Tests`, which mirrors the `src/EthernaGatewayCli` folder layout: a change of the code comes with its tests, following the testing conventions below. A red test is an open bug tracked on Jira (see **Open bugs** in the testing conventions), not a broken build.
 
-The project takes a `FrameworkReference` to `Microsoft.AspNetCore.App` (needed by the SDK's native "code" auth flow), so the ASP.NET Core Runtime is a runtime prerequisite alongside the .NET Runtime — release packages also ship in a `selfcontained` variant.
+The project takes a `FrameworkReference` to `Microsoft.AspNetCore.App` (needed by the SDK's native "code" auth flow), so the ASP.NET Core Runtime is a runtime prerequisite alongside the .NET Runtime — release packages also ship in a `selfcontained` variant. Both are the ones of the major version of the target framework: the project sets no `RollForward`, so a framework-dependent package doesn't start on a machine with only an earlier or a later major version.
 
 The **`Debug-DevEnv`** build configuration defines the `DEVENV` constant, which switches the `#if DEVENV` blocks in `Program.cs` to local dev services: SSO on `https://localhost:44379/`, gateway on `http://localhost:1633/`. Plain `Debug`/`Release` builds target the production Etherna endpoints from `EthernaUserClientsBuilder` defaults.
 
@@ -59,7 +59,7 @@ Bugs and features are tracked in Jira project **EGC** (https://etherna.atlassian
 ## General Principles
 
 - Keep commits clean: only include changes strictly necessary for the task at hand.
-- Keep `README.md` aligned: when a change touches commands, options, or run steps, update `README.md` in the same change (it embeds the `etherna --help` output).
+- Keep `README.md` aligned: when a change touches commands, options, run steps or the target framework, update `README.md` in the same change (it embeds the `etherna --help` output, and names the runtimes to install with their download links: `ProgramTest` compares both with the program).
 - Never reference AI agents or assistants in commits or code — no agent names, no `Co-Authored-By` agent trailers, no "generated/assisted by" notes. Commit messages and code must read as the team's own work.
 - Exceptions to these conventions are accepted when strictly necessary or when they significantly improve code quality. Justify with a comment where needed.
 - All elements (usings, properties, methods, fields, enum members, etc.) are always alphabetically ordered within their respective sections.
