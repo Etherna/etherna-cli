@@ -21,6 +21,7 @@ using Moq;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Threading;
@@ -49,6 +50,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
         private readonly Mock<IIoService> ioServiceMock = new();
         private readonly Mock<IPostageBatchService> postageBatchServiceMock = new();
         private readonly TempDirectory tempDirectory = new();
+        private readonly InstantTimeProvider timeProvider = new();
         private readonly List<string> uploadedFileContents = [];
 
         // Constructor and dispose.
@@ -257,6 +259,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
 
             // Assert.
             VerifyUploadedFile(Times.Exactly(2));
+            Assert.Equal([TimeSpan.FromSeconds(5)], timeProvider.Delays);
             ioServiceMock.Verify(io => io.WriteErrorLine($"Error uploading {filePath}"), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine($"Reference: {fileReference}"), Times.Once);
         }
@@ -312,6 +315,9 @@ namespace Etherna.GatewayCli.Commands.Etherna
                 () => command.RunAsync([filePath, directoryPath]));
             Assert.Equal($"Can't upload \"{filePath}\" after 10 retries", exception.Message);
             VerifyUploadedFile(Times.Exactly(10));
+
+            //no wait follows the last attempt
+            Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(5), 9), timeProvider.Delays);
 
             //the command stops at the first source that fails
             VerifyUploadedDirectory(directoryPath, Times.Never());
@@ -403,6 +409,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                 services.AddSingleton<IFileService, FileService>();
                 services.AddSingleton(gatewayServiceMock.Object);
                 services.AddSingleton(postageBatchServiceMock.Object);
+                services.AddSingleton<TimeProvider>(timeProvider);
             });
 
         private Moq.Language.Flow.ISetup<IGatewayService, Task<SwarmReference>> SetupUploadFile() =>
