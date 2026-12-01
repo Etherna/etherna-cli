@@ -195,7 +195,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
 
             // Action.
             await command.RunAsync(
-                ["-c", "3", "-r", "2", "--no-pin", "-A", "-l", "my-label", "-t", "30", filePath, directoryPath]);
+                ["-c", "3", "-r", "2", "--pin", "-A", "-l", "my-label", "-t", "30", filePath, directoryPath]);
 
             // Assert.
             postageBatchServiceMock.Verify(
@@ -220,7 +220,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                     "hello.txt",
                     "text/plain",
                     false,
-                    false,
+                    true,
                     null,
                     null,
                     null,
@@ -232,7 +232,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                     directoryPath,
                     batchId,
                     (ushort)3,
-                    false,
+                    true,
                     null,
                     null,
                     null,
@@ -426,7 +426,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                     directoryPath,
                     batchId,
                     (ushort)0,
-                    true,
+                    false,
                     null,
                     null,
                     null,
@@ -443,7 +443,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                     "hello.txt",
                     "text/plain",
                     false,
-                    true,
+                    false,
                     null,
                     null,
                     null,

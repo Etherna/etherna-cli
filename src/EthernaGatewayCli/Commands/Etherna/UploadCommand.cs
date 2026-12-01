@@ -85,7 +85,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                                 name: Path.GetFileName(path),
                                 contentType: mimeType,
                                 redundancyLevel: Options.RedundancyLevel.Value,
-                                pin: !Options.NoPin.IsFound);
+                                pin: Options.Pin.IsFound);
                         }
                         else if (Directory.Exists(path)) //is a directory
                         {
@@ -94,7 +94,7 @@ namespace Etherna.GatewayCli.Commands.Etherna
                                 postageBatchId,
                                 compactLevel: Options.CompactLevel.Value,
                                 redundancyLevel: Options.RedundancyLevel.Value,
-                                pin: !Options.NoPin.IsFound);
+                                pin: Options.Pin.IsFound);
                         }
                         else //invalid path
                             throw new InvalidOperationException($"Path {path} is not valid");
