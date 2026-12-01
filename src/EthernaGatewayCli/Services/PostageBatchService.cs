@@ -167,7 +167,7 @@ namespace Etherna.GatewayCli.Services
                     throw new InvalidOperationException();
                 }
                 
-                Console.WriteLine("Attention! Provided postage batch will be used without requirements checks!");
+                ioService.WriteLine("Attention! Provided postage batch will be used without requirements checks!");
                 //See: https://etherna.atlassian.net/browse/ESG-269
                 // // verify if it has available space
                 // if (gatewayService.CalculatePostageBatchByteSize(postageBatch) -

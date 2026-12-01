@@ -29,8 +29,6 @@ using Xunit;
 
 namespace Etherna.GatewayCli.Services
 {
-    //the service still writes on the console the warning of a batch used without checks
-    [Collection(ConsoleCollection.Name)]
     public sealed class PostageBatchServiceTest : IDisposable
     {
         // Consts.

@@ -30,8 +30,6 @@ using Xunit;
 
 namespace Etherna.GatewayCli.Commands.Etherna
 {
-    //the command still writes its retries on the console
-    [Collection(ConsoleCollection.Name)]
     public sealed class UploadCommandTest : IDisposable
     {
         // Consts.
