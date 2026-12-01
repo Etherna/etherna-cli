@@ -121,13 +121,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Build EthernaGatewayCli project
+      - name: Build EthernaCli project
         shell: bash
         run: |
           tag=$(git describe --tags --abbrev=0)
-          release_name="etherna-gateway-cli-$tag-${{ matrix.kind }}"
+          release_name="etherna-cli-$tag-${{ matrix.kind }}"
           # Build everything
-          dotnet publish src/EthernaGatewayCli/EthernaGatewayCli.csproj --runtime "${{ matrix.target }}" "${{ matrix.frameworktype }}" -c Release -o "$release_name"
+          dotnet publish src/EthernaCli/EthernaCli.csproj --runtime "${{ matrix.target }}" "${{ matrix.frameworktype }}" -c Release -o "$release_name"
           # Pack files
           if [ "${{ matrix.kind }}" == windows* ]; then
             7z a -tzip "${release_name}.zip" "./${release_name}/*"
@@ -139,6 +139,6 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           files: |
-            etherna-gateway-cli-*
+            etherna-cli-*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

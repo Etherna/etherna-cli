@@ -1,22 +1,22 @@
-# Etherna Gateway CLI
+# Etherna CLI
 
 ## Overview
 
-A CLI interface to the Etherna Gateway
+A CLI interface to Etherna services
 
 ## Instructions
-Download and extract binaries from [release page](https://github.com/Etherna/etherna-gateway-cli/releases).
+Download and extract binaries from [release page](https://github.com/Etherna/etherna-cli/releases).
 
-Etherna Gateway CLI requires [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and [ASP.NET Core 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) installed on local machine to run, or it needs the `selfcontained` version of package, that already contains framework dependencies.
+Etherna CLI requires [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and [ASP.NET Core 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) installed on local machine to run, or it needs the `selfcontained` version of package, that already contains framework dependencies.
 
 ### How to use
 
 ```
 etherna
-A CLI interface to the Etherna Gateway.
+A CLI interface to Etherna services.
 
     Program distributed under AGPLv3 license. Copyright since 2024 by Etherna SA.
-    You can find source code at: https://github.com/Etherna/etherna-gateway-cli
+    You can find source code at: https://github.com/Etherna/etherna-cli
 
 Usage:  etherna [OPTIONS] COMMAND
 
@@ -33,7 +33,7 @@ Options:
       --bee                    Use bee API
       --dry                    Run in dry mode. Any action on swarm gateway is performed read-only
       --gateway-url string     Custom gateway url
-  -i, --ignore-update          Ignore new versions of EthernaGatewayCli
+  -i, --ignore-update          Ignore new versions of Etherna CLI
 
 Option requirements:
   --api-key, --api-key-file are mutual exclusive.
@@ -43,7 +43,7 @@ Run 'etherna COMMAND -h' or 'etherna COMMAND --help' for more information on a c
 ```
 
 ## Issue reports
-If you've discovered a bug, or have an idea for a new feature, please report it to our issue manager based on Jira https://etherna.atlassian.net/projects/EGC.
+If you've discovered a bug, or have an idea for a new feature, please report it to our issue manager based on Jira https://etherna.atlassian.net/projects/ECLI.
 
 For a security problem, don't open a public issue: follow [SECURITY.md](SECURITY.md) to report it privately.
 

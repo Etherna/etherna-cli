@@ -1,0 +1,50 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EthernaCli", "src\EthernaCli\EthernaCli.csproj", "{F348B863-6892-45AD-AC33-3AD833A14BBB}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{D3B7E18B-46F8-4072-9D14-801FDB15868C}"
+	ProjectSection(SolutionItems) = preProject
+		nuget.config = nuget.config
+		.gitignore = .gitignore
+		.editorconfig = .editorconfig
+		AGENTS.md = AGENTS.md
+		SECURITY.md = SECURITY.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "workflows", "workflows", "{6DD03B58-3404-41AD-B84D-E43E600C54F3}"
+	ProjectSection(SolutionItems) = preProject
+		.github\workflows\publish-stable.yml = .github\workflows\publish-stable.yml
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{061B4436-4F7D-4A14-8625-AE5930821F3B}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "test", "test", "{0C88DD14-F956-CE84-757C-A364CCF449FC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EthernaCli.Tests", "test\EthernaCli.Tests\EthernaCli.Tests.csproj", "{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug-DevEnv|Any CPU = Debug-DevEnv|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F348B863-6892-45AD-AC33-3AD833A14BBB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F348B863-6892-45AD-AC33-3AD833A14BBB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F348B863-6892-45AD-AC33-3AD833A14BBB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F348B863-6892-45AD-AC33-3AD833A14BBB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F348B863-6892-45AD-AC33-3AD833A14BBB}.Debug-DevEnv|Any CPU.ActiveCfg = Debug-DevEnv|Any CPU
+		{F348B863-6892-45AD-AC33-3AD833A14BBB}.Debug-DevEnv|Any CPU.Build.0 = Debug-DevEnv|Any CPU
+		{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4}.Debug-DevEnv|Any CPU.ActiveCfg = Debug|Any CPU
+		{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4}.Debug-DevEnv|Any CPU.Build.0 = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{6DD03B58-3404-41AD-B84D-E43E600C54F3} = {D3B7E18B-46F8-4072-9D14-801FDB15868C}
+		{F348B863-6892-45AD-AC33-3AD833A14BBB} = {061B4436-4F7D-4A14-8625-AE5930821F3B}
+		{C52278B2-BF8A-4C07-AC1A-FDD39CC5A2B4} = {0C88DD14-F956-CE84-757C-A364CCF449FC}
+	EndGlobalSection
+EndGlobal
