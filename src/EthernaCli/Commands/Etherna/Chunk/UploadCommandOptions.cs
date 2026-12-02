@@ -34,7 +34,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         public override IEnumerable<OptionRequirementBase> Requirements =>
         [
             new IfPresentThenOptionRequirement(UsePostageBatchId, new ForbiddenOptionRequirement(NewPostageAutoPurchase, NewPostageLabel, NewPostageTtlDays)),
-            new MinValueOptionRequirement<int>(NewPostageTtlDays, 1)
+            new MinValueOptionRequirement<int>(NewPostageTtlDays, CommonConsts.MinPostageBatchTtlDays)
         ];
     }
 }

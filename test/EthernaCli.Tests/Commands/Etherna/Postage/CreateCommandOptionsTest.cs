@@ -136,15 +136,17 @@ namespace Etherna.Cli.Commands.Etherna.Postage
         }
 
         [Theory]
+        [InlineData("1")]
         [InlineData("0")]
         [InlineData("-1")]
-        public void ParseArgs_ThrowsWithATtlLowerThanOneDay(string ttl)
+        public void ParseArgs_ThrowsWithATtlLowerThanTwoDays(string ttl)
         {
             // Setup.
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["-t", ttl, "-d", "20"]));
+            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(["-t", ttl, "-d", "20"]));
+            Assert.Contains("-t has min value 2.", exception.Message);
         }
 
         [Theory]
