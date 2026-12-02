@@ -115,23 +115,35 @@ jobs:
     name: Run ${{ matrix.kind }}
     needs: build
 
-    # Each package runs on the oldest runner of its architecture that GitHub offers: none runs linux-arm.
+    # A linux package runs in a container of an old distribution, which carries the glibc it starts on whatever the
+    # runner: AlmaLinux 8 (glibc 2.28) for x64 and arm64, Ubuntu 22.04 (glibc 2.35) for arm, the oldest images that
+    # carry OpenSSL, which the update check of every command loads. QEMU emulates the arm ones. The other packages
+    # run on runners whose label names no version, which GitHub moves to new versions by itself. None of them runs
+    # macOS x64 for free, so that runner names a version, to update when GitHub retires it.
     strategy:
       fail-fast: false
       matrix:
         include:
           - kind: linux-x64
-            os: ubuntu-22.04
+            os: ubuntu-latest
+            image: almalinux:8
+            platform: linux/amd64
+          - kind: linux-arm
+            os: ubuntu-latest
+            image: ubuntu:22.04
+            platform: linux/arm/v7
           - kind: linux-arm64
-            os: ubuntu-22.04-arm
+            os: ubuntu-latest
+            image: almalinux:8
+            platform: linux/arm64
           - kind: macos-x64
-            os: macos-15-intel
+            os: macos-26-intel
           - kind: macos-arm64
-            os: macos-15
+            os: macos-latest
           - kind: windows-x86
-            os: windows-2022
+            os: windows-latest
           - kind: windows-x64
-            os: windows-2022
+            os: windows-latest
           - kind: windows-arm64
             os: windows-11-arm
 
@@ -143,6 +155,12 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.kind }}
+
+      - name: Setup QEMU
+        if: matrix.platform != '' && matrix.platform != 'linux/amd64'
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm,arm64
 
       - name: Run the executable
         shell: bash
@@ -156,10 +174,17 @@ jobs:
             tar -xzf etherna-cli-*.tar.gz -C package
             executable=package/etherna
           fi
-          "$executable" --help
+          if [ -n "${{ matrix.image }}" ]; then
+            container=(docker run --rm --platform "${{ matrix.platform }}" -v "$PWD:/work" -w /work "${{ matrix.image }}")
+            # The system the executable starts on.
+            "${container[@]}" sh -c 'uname -m; getconf GNU_LIBC_VERSION'
+          else
+            container=()
+          fi
+          "${container[@]}" "$executable" --help
           # A command that signs in nowhere and writes on no node.
           printf 'Etherna CLI' > probe.txt
-          "$executable" --ignore-update chunk create probe.txt chunks
+          "${container[@]}" "$executable" --ignore-update chunk create probe.txt chunks
 
   release:
     name: Release
