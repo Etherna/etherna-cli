@@ -35,7 +35,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             new RequireOneOfOptionRequirement(Depth),
             new MinValueOptionRequirement<long>(AmountPlur, 1),
             new RangeOptionRequirement<int>(Depth, PostageBatch.MinDepth, PostageBatch.MaxDepth),
-            new MinValueOptionRequirement<int>(TtlDays, 1)
+            new MinValueOptionRequirement<int>(TtlDays, CommonConsts.MinPostageBatchTtlDays)
         ];
     }
 }

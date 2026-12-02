@@ -18,5 +18,10 @@ namespace Etherna.Cli
     {
         public const string EthernaCliClientId = "dev_XQGmPegnaCb56vBYpCb8";
         public const string HttpClientName = "ethernaAuthnHttpClient";
+
+        // A new postage batch pays its TTL at the price read before the purchase, with no margin, and one day
+        // pays exactly the minimum of the postage contract (24 hours of blocks), which Bee refuses before
+        // sending the transaction. Two days pay twice the minimum.
+        public const int MinPostageBatchTtlDays = 2;
     }
 }

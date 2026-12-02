@@ -112,16 +112,17 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         }
 
         [Theory]
+        [InlineData("1")]
         [InlineData("0")]
         [InlineData("-1")]
-        public void ParseArgs_ThrowsWithATtlLowerThanOneDay(string ttl)
+        public void ParseArgs_ThrowsWithATtlLowerThanTwoDays(string ttl)
         {
             // Setup.
             var options = new UploadCommandOptions();
 
             // Assert.
             var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(["--ttl", ttl]));
-            Assert.Contains("--ttl has min value 1.", exception.Message);
+            Assert.Contains("--ttl has min value 2.", exception.Message);
         }
 
         [Theory]
