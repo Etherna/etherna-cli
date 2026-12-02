@@ -5,9 +5,7 @@
 A CLI interface to Etherna services
 
 ## Instructions
-Download and extract binaries from [release page](https://github.com/Etherna/etherna-cli/releases).
-
-Etherna CLI requires [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and [ASP.NET Core 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) installed on local machine to run, or it needs the `selfcontained` version of package, that already contains framework dependencies.
+Download the package of your system from the [release page](https://github.com/Etherna/etherna-cli/releases), and extract the `etherna` executable from it: it is a native executable, which runs with nothing else installed.
 
 ### How to use
 

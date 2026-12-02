@@ -15,6 +15,10 @@
 
     <InvariantGlobalization>true</InvariantGlobalization>
 
+    <!-- The publish gives the native executable alone: its debug symbols stay in the build output. -->
+    <PublishAot>true</PublishAot>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+
     <AssemblyName>etherna</AssemblyName>
     <RepositoryUrl>https://github.com/Etherna/etherna-cli</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -55,5 +59,36 @@
     <None Include="..\..\COPYING" />
     <None Include="..\..\README.md" />
   </ItemGroup>
+
+  <!-- Microsoft.Extensions.Caching.Hybrid, asked by Duende.AccessTokenManagement, registers a json serializer
+       based on reflection, which the sign in and the token refresh of the program never reach. The native
+       compiler warns on it, and the warnings are errors here: they can't be solved from this project.
+       Those of that assembly alone are collapsed into IL2104 and IL3053, and these two are silenced: with
+       TrimmerSingleWarn false no other assembly raises them. IL2026 escapes the collapse, so it is silenced
+       for the native compiler only: the analyzers of the build keep raising it on the code of the program. -->
+  <PropertyGroup>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
+  </PropertyGroup>
+
+  <Target Name="ExemptCachingHybridFromTrimWarnings" BeforeTargets="WriteIlcRspFileForCompilation;PrepareForILLink">
+    <ItemGroup>
+      <IlcArg Include="--nowarn:IL2026" />
+      <ManagedAssemblyToLink Condition="'%(Filename)' == 'Microsoft.Extensions.Caching.Hybrid'">
+        <TrimmerSingleWarn>true</TrimmerSingleWarn>
+      </ManagedAssemblyToLink>
+    </ItemGroup>
+  </Target>
+
+  <!-- On Windows the runtime pack of ASP.NET Core carries aspnetcorev2_inprocess.dll, the module hosting an
+       application in IIS, which the program never loads. The web SDK leaves it out of a native publish with the
+       same filter: this project uses the plain SDK, which doesn't. -->
+  <Target Name="ExcludeIisModuleFromPublish" AfterTargets="ComputeResolvedFilesToPublishList" BeforeTargets="CopyFilesToPublishDirectory">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'aspnetcorev2_inprocess.dll'">
+        <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 
 </Project>

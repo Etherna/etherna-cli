@@ -15,7 +15,6 @@
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Models.GitHubDto;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Net.Http;
@@ -51,7 +50,8 @@ namespace Etherna.Cli.Services
                 var gitUrl = "https://api.github.com/repos/Etherna/etherna-cli/releases";
                 var response = await httpClient.GetAsync(gitUrl);
                 response.EnsureSuccessStatusCode();
-                var gitReleaseVersionsDto = await response.Content.ReadFromJsonAsync<List<GitReleaseVersionDto>>();
+                var gitReleaseVersionsDto = await response.Content.ReadFromJsonAsync(
+                    GitHubJsonSerializerContext.Default.ListGitReleaseVersionDto);
 
                 if (gitReleaseVersionsDto is null)
                     return false;
