@@ -36,6 +36,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
                 new PostageBatchIdJsonConverter(),
                 new XDaiValueJsonConverter(NumericFormat.AsString)
             },
+            TypeInfoResolver = PostageBatchJsonSerializerContext.Default,
             WriteIndented = true
         };
 
@@ -62,7 +63,9 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             IoService.WriteLine();
             IoService.WriteLine(postageBatchResponse is null
                 ? "Postage batch not found."
-                : JsonSerializer.Serialize(postageBatchResponse.PostageBatch, SerializerOptions));
+                : JsonSerializer.Serialize(
+                    postageBatchResponse.PostageBatch,
+                    SerializerOptions.GetTypeInfo(typeof(PostageBatch))));
             if (postageBatchResponse?.Error is not null)
                 IoService.WriteErrorLine(
                     $"Postage batch not read live, BlockNumber, Exists and Ttl are unknown: {postageBatchResponse.Error}");

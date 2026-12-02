@@ -6,6 +6,9 @@
     <RootNamespace>Etherna.Cli</RootNamespace>
     <IsPackable>false</IsPackable>
     <Nullable>enable</Nullable>
+
+    <!-- As in the native executable of the program, where a json conversion by reflection fails. -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 
   <ItemGroup>

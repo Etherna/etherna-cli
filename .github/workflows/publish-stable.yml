@@ -1,6 +1,8 @@
 name: Publish stable release
 
+# A pull request builds and runs the packages of a release, without publishing them.
 on:
+  pull_request:
   push:
     tags:
       - 'v*.*.*'
@@ -10,135 +12,169 @@ env:
   GITVERSION_TELEMETRY_OPTOUT: 1
 
 jobs:
-  release:
-    name: Release
+  build:
+    name: Build ${{ matrix.kind }}
 
+    # A package holds the native executable of the program, compiled ahead of time for its runtime.
+    # Native AOT doesn't compile for another operating system, and for another architecture it needs the toolchain
+    # of the target. The linux executables are linked in the cross build images of .NET, against the root file system
+    # they carry, the one .NET 10 itself is built against: they start on the glibc of that system or a newer one, not
+    # only on the one of the runner. Windows and macOS link with the toolchains of their runners, which target every
+    # architecture.
     strategy:
       matrix:
-        kind: [
-          'linux-x64',
-          'linux-arm',
-          'linux-arm64',
-          
-          'linux-selfcont-x64',
-          'linux-selfcont-arm',
-          'linux-selfcont-arm64',
-          
-          'macos-x64',
-          'macos-arm64',
-          
-          'macos-selfcont-x64',
-          'macos-selfcont-arm64',
-          
-          'windows-x86',
-          'windows-x64',
-          'windows-arm64',
-          
-          'windows-selfcont-x86',
-          'windows-selfcont-x64',
-          'windows-selfcont-arm64']
         include:
           - kind: linux-x64
             os: ubuntu-latest
-            target: linux-x64
-            frameworktype: --no-self-contained
+            rid: linux-x64
+            container: mcr.microsoft.com/dotnet-buildtools/prereqs:azurelinux-3.0-net10.0-cross-amd64
+            sysroot: /crossrootfs/x64
           - kind: linux-arm
             os: ubuntu-latest
-            target: linux-arm
-            frameworktype: --no-self-contained
+            rid: linux-arm
+            container: mcr.microsoft.com/dotnet-buildtools/prereqs:azurelinux-3.0-net10.0-cross-arm
+            sysroot: /crossrootfs/arm
           - kind: linux-arm64
             os: ubuntu-latest
-            target: linux-arm64
-            frameworktype: --no-self-contained
-
-          - kind: linux-selfcont-x64
-            os: ubuntu-latest
-            target: linux-x64
-            frameworktype: --self-contained
-          - kind: linux-selfcont-arm
-            os: ubuntu-latest
-            target: linux-arm
-            frameworktype: --self-contained
-          - kind: linux-selfcont-arm64
-            os: ubuntu-latest
-            target: linux-arm64
-            frameworktype: --self-contained
+            rid: linux-arm64
+            container: mcr.microsoft.com/dotnet-buildtools/prereqs:azurelinux-3.0-net10.0-cross-arm64
+            sysroot: /crossrootfs/arm64
 
           - kind: macos-x64
-            os: macOS-latest
-            target: osx-x64
-            frameworktype: --no-self-contained
+            os: macos-latest
+            rid: osx-x64
           - kind: macos-arm64
-            os: macOS-latest
-            target: osx-arm64
-            frameworktype: --no-self-contained
-
-          - kind: macos-selfcont-x64
-            os: macOS-latest
-            target: osx-x64
-            frameworktype: --self-contained
-          - kind: macos-selfcont-arm64
-            os: macOS-latest
-            target: osx-arm64
-            frameworktype: --self-contained
+            os: macos-latest
+            rid: osx-arm64
 
           - kind: windows-x86
             os: windows-latest
-            target: win-x86
-            frameworktype: --no-self-contained
+            rid: win-x86
           - kind: windows-x64
             os: windows-latest
-            target: win-x64
-            frameworktype: --no-self-contained
+            rid: win-x64
           - kind: windows-arm64
             os: windows-latest
-            target: win-arm64
-            frameworktype: --no-self-contained
-
-          - kind: windows-selfcont-x86
-            os: windows-latest
-            target: win-x86
-            frameworktype: --self-contained
-          - kind: windows-selfcont-x64
-            os: windows-latest
-            target: win-x64
-            frameworktype: --self-contained
-          - kind: windows-selfcont-arm64
-            os: windows-latest
-            target: win-arm64
-            frameworktype: --self-contained
+            rid: win-arm64
 
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      # In the container the repository belongs to another user than the one running git, and git refuses it:
+      # GitVersion in the build, and git describe for the name of the package.
+      - name: Trust the repository
+        if: matrix.container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Setup dotnet
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
-      - name: Build EthernaCli project
+      - name: Publish the executable
+        shell: bash
+        run: |
+          if [ -n "${{ matrix.sysroot }}" ]; then
+            dotnet publish src/EthernaCli/EthernaCli.csproj -c Release -r "${{ matrix.rid }}" -o publish \
+              -p:SysRoot="${{ matrix.sysroot }}" -p:LinkerFlavor=lld
+          else
+            dotnet publish src/EthernaCli/EthernaCli.csproj -c Release -r "${{ matrix.rid }}" -o publish
+          fi
+          # The executable alone, without its debug symbols.
+          ls -la publish
+          (( $(ls -A publish | wc -l) == 1 ))
+
+      - name: Pack the executable
         shell: bash
         run: |
           tag=$(git describe --tags --abbrev=0)
-          release_name="etherna-cli-$tag-${{ matrix.kind }}"
-          # Build everything
-          dotnet publish src/EthernaCli/EthernaCli.csproj --runtime "${{ matrix.target }}" "${{ matrix.frameworktype }}" -c Release -o "$release_name"
-          # Pack files
-          if [ "${{ matrix.kind }}" == windows* ]; then
-            7z a -tzip "${release_name}.zip" "./${release_name}/*"
+          package="etherna-cli-$tag-${{ matrix.kind }}"
+          if [[ "${{ matrix.kind }}" == windows-* ]]; then
+            (cd publish && 7z a -tzip "../$package.zip" etherna.exe)
           else
-            tar czvf "${release_name}.tar.gz" "$release_name"
+            tar -czvf "$package.tar.gz" -C publish etherna
           fi
 
-      - name: Publish
-        uses: softprops/action-gh-release@v1
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
         with:
-          files: |
-            etherna-cli-*
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: ${{ matrix.kind }}
+          path: etherna-cli-*
+          if-no-files-found: error
+
+  run:
+    name: Run ${{ matrix.kind }}
+    needs: build
+
+    # Each package runs on the oldest runner of its architecture that GitHub offers: none runs linux-arm.
+    strategy:
+      matrix:
+        include:
+          - kind: linux-x64
+            os: ubuntu-22.04
+          - kind: linux-arm64
+            os: ubuntu-22.04-arm
+          - kind: macos-x64
+            os: macos-15-intel
+          - kind: macos-arm64
+            os: macos-15
+          - kind: windows-x86
+            os: windows-2022
+          - kind: windows-x64
+            os: windows-2022
+          - kind: windows-arm64
+            os: windows-11-arm
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+
+    steps:
+      - name: Download the package
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.kind }}
+
+      - name: Run the executable
+        shell: bash
+        run: |
+          if [[ "${{ matrix.kind }}" == windows-* ]]; then
+            archives=(etherna-cli-*.zip)
+            powershell -NoProfile -Command "Expand-Archive -Path '${archives[0]}' -DestinationPath package"
+            executable=package/etherna.exe
+          else
+            mkdir package
+            tar -xzf etherna-cli-*.tar.gz -C package
+            executable=package/etherna
+          fi
+          "$executable" --help
+          # A command that signs in nowhere and writes on no node.
+          printf 'Etherna CLI' > probe.txt
+          "$executable" --ignore-update chunk create probe.txt chunks
+
+  release:
+    name: Release
+    needs: [build, run]
+    if: startsWith(github.ref, 'refs/tags/')
+
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Publish
+        uses: softprops/action-gh-release@v3
+        with:
+          files: packages/etherna-cli-*

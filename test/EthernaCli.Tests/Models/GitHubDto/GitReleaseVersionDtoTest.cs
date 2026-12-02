@@ -13,7 +13,6 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using System;
-using System.Collections.Generic;
 using System.Text.Json;
 using Xunit;
 
@@ -58,10 +57,10 @@ namespace Etherna.Cli.Models.GitHubDto
         public void Deserialize_ReadsTheReleasesOfTheGitHubApi()
         {
             // Action.
-            //with the web defaults, as the json extensions of the http client do
-            var result = JsonSerializer.Deserialize<List<GitReleaseVersionDto>>(
+            //through the source generated context, as the program does
+            var result = JsonSerializer.Deserialize(
                 ReleasesJson,
-                new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+                GitHubJsonSerializerContext.Default.ListGitReleaseVersionDto)!;
 
             // Assert.
             Assert.Equal(2, result.Count);
