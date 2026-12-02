@@ -80,4 +80,15 @@
     </ItemGroup>
   </Target>
 
+  <!-- On Windows the runtime pack of ASP.NET Core carries aspnetcorev2_inprocess.dll, the module hosting an
+       application in IIS, which the program never loads. The web SDK leaves it out of a native publish with the
+       same filter: this project uses the plain SDK, which doesn't. -->
+  <Target Name="ExcludeIisModuleFromPublish" AfterTargets="ComputeResolvedFilesToPublishList" BeforeTargets="CopyFilesToPublishDirectory">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'aspnetcorev2_inprocess.dll'">
+        <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
 </Project>
