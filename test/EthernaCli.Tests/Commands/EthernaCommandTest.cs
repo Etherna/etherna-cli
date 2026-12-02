@@ -67,14 +67,14 @@ namespace Etherna.Cli.Commands
         [InlineData("-i", "chunk", "create", "missing-source", "chunks")]
         [InlineData("--ignore-update", "chunk", "create", "missing-source", "chunks")]
         [InlineData("chunk", "create", "-i", "missing-source", "chunks")]
-        public async Task RunAsync_GoesOnWithANewReleaseWhenUpdatesAreIgnored(params string[] args)
+        public async Task RunAsync_DoesNotCheckTheNewVersionsWhenUpdatesAreIgnored(params string[] args)
         {
             // Setup.
-            appVersionServiceMock.Setup(v => v.CheckNewVersionAsync()).ReturnsAsync(true);
             var command = BuildCommand(args);
 
             // Assert.
             await AssertSubCommandRunAsync(command, args);
+            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Never);
         }
 
         [Theory]
@@ -168,6 +168,20 @@ namespace Etherna.Cli.Commands
                 exception.Message);
             appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Never);
             chunkServiceMock.VerifyNoOtherCalls();
+        }
+
+        [Theory]
+        [InlineData("chunk", "create", "missing-source", "chunks")]
+        [InlineData("-i", "chunk", "create", "missing-source", "chunks")]
+        public async Task RunAsync_WritesTheRunningVersion(params string[] args)
+        {
+            // Setup.
+            appVersionServiceMock.Setup(v => v.CurrentVersion).Returns(new Version(1, 2, 3, 4));
+            var command = BuildCommand(args);
+
+            // Assert.
+            await AssertSubCommandRunAsync(command, args);
+            ioServiceMock.Verify(io => io.WriteLine("Etherna CLI (v1.2.3.4)"), Times.Once);
         }
 
         // Helpers.

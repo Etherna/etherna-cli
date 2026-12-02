@@ -20,15 +20,20 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Services
 {
     internal sealed class AppVersionService(
         IHttpClientFactory httpClientFactory,
-        IIoService ioService)
+        IIoService ioService,
+        TimeProvider timeProvider)
         : IAppVersionService
     {
+        // Consts.
+        private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(10);
+
         // Properties.
         [SuppressMessage("Design", "CA1065:Do not raise exceptions in unexpected locations")]
         public Version CurrentVersion => field ??= new Version(
@@ -38,20 +43,19 @@ namespace Etherna.Cli.Services
         // Methods.
         public async Task<bool> CheckNewVersionAsync()
         {
-            // Get current version.
-            ioService.WriteLine($"Etherna CLI (v{CurrentVersion})");
-            ioService.WriteLine();
-
             // Get last version form github releases.
+            //a timeout shorter than the one of the client: an unreachable GitHub must not hold the command
+            using var timeout = new CancellationTokenSource(CheckTimeout, timeProvider);
             try
             {
                 using var httpClient = httpClientFactory.CreateClient();
                 httpClient.DefaultRequestHeaders.Add("User-Agent", "EthernaCli");
                 var gitUrl = "https://api.github.com/repos/Etherna/etherna-cli/releases";
-                var response = await httpClient.GetAsync(gitUrl);
+                var response = await httpClient.GetAsync(gitUrl, timeout.Token);
                 response.EnsureSuccessStatusCode();
                 var gitReleaseVersionsDto = await response.Content.ReadFromJsonAsync(
-                    GitHubJsonSerializerContext.Default.ListGitReleaseVersionDto);
+                    GitHubJsonSerializerContext.Default.ListGitReleaseVersionDto,
+                    timeout.Token);
 
                 if (gitReleaseVersionsDto is null)
                     return false;
@@ -88,10 +92,13 @@ namespace Etherna.Cli.Services
             catch (Exception ex)
 #pragma warning restore CA1031
             {
+                var error = ex is OperationCanceledException && timeout.IsCancellationRequested
+                    ? $"GitHub didn't answer within {CheckTimeout.TotalSeconds} seconds"
+                    : ex.Message;
                 ioService.WriteErrorLine(
                     $"""
                      Unable to check last version on GitHub
-                     Error: {ex.Message}
+                     Error: {error}
                      """);
                 return false;
             }

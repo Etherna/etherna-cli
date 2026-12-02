@@ -49,9 +49,12 @@ namespace Etherna.Cli.Commands
                 throw new ArgumentException(
                     "--api-key, --api-key-file, --bee, --dry and --gateway-url are accepted only before the first command");
             
-            // Check for new versions.
-            var newVersionAvailable = await appVersionService.CheckNewVersionAsync();
-            if (newVersionAvailable && !Options.IgnoreUpdate.IsFound)
+            IoService.WriteLine($"Etherna CLI (v{appVersionService.CurrentVersion})");
+            IoService.WriteLine();
+
+            // Check for new versions, unless they are ignored.
+            if (!Options.IgnoreUpdate.IsFound &&
+                await appVersionService.CheckNewVersionAsync())
                 return;
 
             if (Options.IsDryRun.IsFound)
