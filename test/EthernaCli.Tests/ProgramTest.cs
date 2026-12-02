@@ -172,9 +172,8 @@ namespace Etherna.Cli
             Assert.Equal(1, exitCode);
             Assert.Equal(
                 """
-                Invalid options:
+                etherna chunk create: invalid options:
                   -k, --api-key-file are mutual exclusive.
-                Errors with command options
                 """,
                 error.ToString().ReplaceLineEndings("\n").Trim());
             Assert.Equal("", output.ToString());
@@ -188,9 +187,9 @@ namespace Etherna.Cli
 
             // Assert.
             var writtenOutput = output.ToString() + error;
+            Assert.StartsWith("etherna postage create: invalid options:", writtenOutput, StringComparison.Ordinal);
             Assert.Contains("--amount, --ttl at least one is required.", writtenOutput);
             Assert.Contains("--depth has value in range [17, 47].", writtenOutput);
-            Assert.EndsWith("Errors with command options", writtenOutput.Trim(), StringComparison.Ordinal);
             Assert.DoesNotContain("   at ", writtenOutput);
         }
 

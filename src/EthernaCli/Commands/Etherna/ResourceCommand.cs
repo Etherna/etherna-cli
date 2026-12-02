@@ -16,9 +16,6 @@ using Etherna.CliHelper.Commands.Models;
 
 namespace Etherna.Cli.Commands.Etherna
 {
-    internal sealed class ResourceCommand : CommandBase
-    {
-        // Properties.
-        public override string Description => "Manage Swarm resources";
-    }
+    [CommandDescription("Manage Swarm resources")]
+    internal sealed class ResourceCommand : CommandBase;
 }

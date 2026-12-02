@@ -19,13 +19,15 @@ using Etherna.SwarmSdk.JsonConverters;
 using Etherna.SwarmSdk.Models;
 using System;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna.Postage
 {
+    [CommandDescription("Get info about a postage batch")]
     internal sealed class InfoCommand(
         IGatewayService gatewayService)
-        : CommandBase
+        : CommandWithArgumentsBase<InfoCommandArguments>
     {
         // Consts.
         private static readonly JsonSerializerOptions SerializerOptions = new()
@@ -40,12 +42,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             WriteIndented = true
         };
 
-        // Properties.
-        public override InfoCommandArguments Arguments { get; } = new();
-        public override string Description => "Get info about a postage batch";
-        
         // Methods.
-        protected override async Task ExecuteAsync(string[] commandArgs)
+        protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
@@ -54,7 +52,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             PostageBatchResponse? postageBatchResponse = null;
             try
             {
-                postageBatchResponse = await gatewayService.GetPostageBatchAsync(Arguments.PostageId.Value);
+                postageBatchResponse = await gatewayService.GetPostageBatchAsync(Arguments.PostageId.Value, cancellationToken: cancellationToken);
             }
             catch (SwarmSdkApiException e) when (e.StatusCode == 404)
             { }

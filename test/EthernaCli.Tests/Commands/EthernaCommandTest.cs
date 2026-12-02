@@ -202,7 +202,7 @@ namespace Etherna.Cli.Commands
             var startupOptions = new EthernaCommandOptions();
             try
             {
-                startupOptions.ParseArgs(args, ioServiceMock.Object);
+                startupOptions.ParseArgs(args);
             }
             catch (ArgumentException)
             {

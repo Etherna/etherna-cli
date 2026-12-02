@@ -17,21 +17,19 @@ using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Exceptions;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna.Resource
 {
+    [CommandDescription("Unpin resource on gateway")]
     internal sealed class UnpinCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService)
-        : CommandBase
+        : CommandWithArgumentsBase<ResourceRefArguments>
     {
-        // Properties.
-        public override ResourceRefArguments Arguments { get; } = new();
-        public override string Description => "Unpin resource on gateway";
-
         // Methods.
-        protected override async Task ExecuteAsync(string[] commandArgs)
+        protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
@@ -44,7 +42,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             IoService.WriteLine($"Unpinning resource {resourceRef}...");
             try
             {
-                await gatewayService.DeletePinAsync(resourceRef);
+                await gatewayService.DeletePinAsync(resourceRef, cancellationToken: cancellationToken);
                 IoService.WriteLine("Resource unpinned");
             }
             catch (SwarmSdkApiException e) when (e.StatusCode == 404)

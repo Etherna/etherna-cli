@@ -19,22 +19,19 @@ using Etherna.SwarmSdk.Services;
 using Etherna.SwarmSdk.Stores;
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna.Chunk
 {
+    [CommandDescription("Create swarm chunks from a file or directory, and save locally")]
     internal sealed class CreateCommand(
         IChunkService chunkService,
         IFileService fileService)
-        : CommandBase
+        : CommandBase<CreateCommandArguments, CreateCommandOptions>
     {
-        // Properties.
-        public override CreateCommandArguments Arguments { get; } = new();
-        public override string Description => "Create swarm chunks from a file or directory, and save locally";
-        public override CreateCommandOptions Options { get; } = new();
-
         // Methods.
-        protected override async Task ExecuteAsync(string[] commandArgs)
+        protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
@@ -53,7 +50,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                     mimeType,
                     fileName,
                     new Hasher(),
-                    chunkStore: new LocalDirectoryChunkStore(outputDirPath, true));
+                    chunkStore: new LocalDirectoryChunkStore(outputDirPath, true),
+                    cancellationToken: cancellationToken);
             }
             else if (Directory.Exists(sourcePath)) //is a directory
             {
@@ -62,7 +60,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                     new Hasher(),
                     indexFilename: Options.IndexFilename.Value,
                     errorFilename: null,
-                    chunkStore: new LocalDirectoryChunkStore(outputDirPath, true));
+                    chunkStore: new LocalDirectoryChunkStore(outputDirPath, true),
+                    cancellationToken: cancellationToken);
             }
             else
             {

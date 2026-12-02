@@ -46,7 +46,7 @@ namespace Etherna.Cli
             var ethernaCommandOptions = new EthernaCommandOptions();
             try
             {
-                ethernaCommandOptions.ParseArgs(args, new SilentIoService());
+                ethernaCommandOptions.ParseArgs(args);
             }
             catch (ArgumentException)
             {

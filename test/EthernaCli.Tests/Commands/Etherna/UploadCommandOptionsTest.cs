@@ -12,9 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
-using Etherna.CliHelper.Services;
 using Etherna.SwarmSdk.Models;
-using Moq;
 using System;
 using Xunit;
 
@@ -24,9 +22,6 @@ namespace Etherna.Cli.Commands.Etherna
     {
         // Consts.
         private const string PostageBatchId = "f1e4ff753ea1cb923269ed0cda909d13a10d624719edf261e196584e9e764e50";
-
-        // Fields.
-        private readonly Mock<IIoService> ioServiceMock = new();
 
         // Tests.
         [Theory]
@@ -38,7 +33,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs([option], ioServiceMock.Object);
+            options.ParseArgs([option]);
 
             // Assert.
             Assert.True(options.NewPostageAutoPurchase.IsFound);
@@ -53,7 +48,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs([option, "100"], ioServiceMock.Object);
+            options.ParseArgs([option, "100"]);
 
             // Assert.
             Assert.Equal(100, options.CompactLevel.Value);
@@ -68,7 +63,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs([option], ioServiceMock.Object);
+            options.ParseArgs([option]);
 
             // Assert.
             Assert.True(options.OfferDownload.IsFound);
@@ -83,7 +78,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs([option, "my-label"], ioServiceMock.Object);
+            options.ParseArgs([option, "my-label"]);
 
             // Assert.
             Assert.Equal("my-label", options.NewPostageLabel.Value);
@@ -96,7 +91,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs(["--pin"], ioServiceMock.Object);
+            options.ParseArgs(["--pin"]);
 
             // Assert.
             Assert.True(options.Pin.IsFound);
@@ -109,7 +104,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs(["--postage", PostageBatchId], ioServiceMock.Object);
+            options.ParseArgs(["--postage", PostageBatchId]);
 
             // Assert.
             Assert.Equal(PostageBatchId, options.UsePostageBatchId.Value.ToString());
@@ -129,7 +124,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs([option, value], ioServiceMock.Object);
+            options.ParseArgs([option, value]);
 
             // Assert.
             Assert.Equal(expected, options.RedundancyLevel.Value);
@@ -144,7 +139,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs([option, "30"], ioServiceMock.Object);
+            options.ParseArgs([option, "30"]);
 
             // Assert.
             Assert.Equal(30, options.NewPostageTtlDays.Value);
@@ -157,7 +152,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Action.
-            options.ParseArgs([], ioServiceMock.Object);
+            options.ParseArgs([]);
 
             // Assert.
             Assert.Equal(0, options.CompactLevel.Value);
@@ -186,7 +181,7 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Assert.
             var exception = Assert.Throws<ArgumentException>(
-                () => options.ParseArgs([option, value], ioServiceMock.Object));
+                () => options.ParseArgs([option, value]));
             Assert.Equal($"'{value}' is not a valid {typeName} for {option}.", exception.Message);
         }
 
@@ -199,8 +194,8 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["--ttl", ttl], ioServiceMock.Object));
-            ioServiceMock.Verify(io => io.WriteError(It.Is<string>(e => e.Contains("--ttl has min value 1."))), Times.Once);
+            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(["--ttl", ttl]));
+            Assert.Contains("--ttl has min value 1.", exception.Message);
         }
 
         [Theory]
@@ -214,7 +209,7 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Assert.
             Assert.Throws<ArgumentException>(
-                () => options.ParseArgs(["--postage", PostageBatchId, .. newBatchArgs], ioServiceMock.Object));
+                () => options.ParseArgs(["--postage", PostageBatchId, .. newBatchArgs]));
         }
     }
 }

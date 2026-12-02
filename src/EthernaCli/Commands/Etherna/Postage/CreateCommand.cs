@@ -17,21 +17,19 @@ using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Models;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna.Postage
 {
+    [CommandDescription("Create a new postage batch")]
     internal sealed class CreateCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService)
-        : CommandBase
+        : CommandWithOptionsBase<CreateCommandOptions>
     {
-        // Properties.
-        public override string Description => "Create a new postage batch";
-        public override CreateCommandOptions Options { get; } = new();
-        
         // Methods.
-        protected override async Task ExecuteAsync(string[] commandArgs)
+        protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
@@ -47,7 +45,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             if (Options.AmountPlur.IsFound) amount = BzzValue.FromPlurDecimal(Options.AmountPlur.Value);
             else if (Options.TtlDays.IsFound)
             {
-                var chainState = await gatewayService.GetChainStateAsync();
+                var chainState = await gatewayService.GetChainStateAsync(cancellationToken: cancellationToken);
                 amount = PostageBatch.CalculateAmount(chainState.CurrentPrice, TimeSpan.FromDays(Options.TtlDays.Value));
             }
             else throw new InvalidOperationException("Amount or TTL are required");
@@ -59,7 +57,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
                 onWaitingBatchCreation: () => IoService.Write("Waiting for batch created... (it may take a while)"),
                 onBatchCreated: _ => IoService.WriteLine(". Done"),
                 onWaitingBatchUsable: () => IoService.Write("Waiting for batch being usable... (it may take a while)"),
-                onBatchUsable: () => IoService.WriteLine(". Done"));
+                onBatchUsable: () => IoService.WriteLine(". Done"),
+                cancellationToken: cancellationToken);
             
             // Print result.
             IoService.WriteLine();

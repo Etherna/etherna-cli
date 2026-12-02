@@ -19,22 +19,19 @@ using Etherna.SwarmSdk.Models;
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna
 {
+    [CommandDescription("Download a resource from Swarm")]
     internal sealed class DownloadCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService)
-        : CommandBase
+        : CommandBase<DownloadCommandArguments, DownloadCommandOptions>
     {
-        // Properties.
-        public override DownloadCommandArguments Arguments { get; } = new();
-        public override string Description => "Download a resource from Swarm";
-        public override DownloadCommandOptions Options { get; } = new();
-
         // Protected methods.
-        protected override async Task ExecuteAsync(string[] commandArgs)
+        protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
@@ -46,7 +43,7 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Download resource.
             IoService.WriteLine($"Downloading {address}...");
-            await using var file = await gatewayService.GetFileAsync(address);
+            await using var file = await gatewayService.GetFileAsync(address, cancellationToken: cancellationToken);
 
             //the name the resource declares, or the last segment of its address. Never a directory with it
             var contentDisposition = file.Headers.ContentDisposition;
@@ -66,7 +63,7 @@ namespace Etherna.Cli.Commands.Etherna
             try
             {
                 await using (outputStream)
-                    await file.Stream.CopyToAsync(outputStream);
+                    await file.Stream.CopyToAsync(outputStream, cancellationToken);
             }
             catch
             {
