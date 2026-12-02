@@ -56,8 +56,7 @@ namespace Etherna.Cli
             }
             catch (Exception e)
             {
-                ioService.WriteLine();
-                ioService.WriteLine(e.ToString());
+                ioService.WriteErrorLine(e.ToString());
                 return FailureExitCode;
             }
 #pragma warning restore CA1031
