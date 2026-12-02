@@ -36,22 +36,6 @@ namespace Etherna.Cli.Commands
             Assert.True(options.IgnoreUpdate.IsFound);
         }
 
-        [Fact]
-        public void ParseArgs_ReadsOnlyTheOptionsBeforeTheFirstCommand()
-        {
-            // Setup.
-            var options = new EthernaCommandOptions();
-
-            // Action.
-            var result = options.ParseArgs(["-i", "upload", "-k", "my-key", "--bee"]);
-
-            // Assert.
-            Assert.Equal(1, result);
-            Assert.True(options.IgnoreUpdate.IsFound);
-            Assert.Null(options.ApiKey.Value);
-            Assert.False(options.UseBeeApi.IsFound);
-        }
-
         [Theory]
         [InlineData("-k")]
         [InlineData("--api-key")]

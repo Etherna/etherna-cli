@@ -28,24 +28,14 @@ namespace Etherna.Cli.Commands
             You can find source code at: https://github.com/Etherna/etherna-cli
         """)]
     internal sealed class EthernaCommand(
-        IAppVersionService appVersionService,
-        EthernaCommandOptions startupOptions)
+        IAppVersionService appVersionService)
         : CommandWithOptionsBase<EthernaCommandOptions>
     {
         // Protected methods.
         protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
-            
-            // Services are configured with the options preceding the first command.
-            if (Options.ApiKey.Value != startupOptions.ApiKey.Value ||
-                Options.ApiKeyFilePath.Value != startupOptions.ApiKeyFilePath.Value ||
-                Options.CustomGatewayUrl.Value != startupOptions.CustomGatewayUrl.Value ||
-                Options.IsDryRun.IsFound != startupOptions.IsDryRun.IsFound ||
-                Options.UseBeeApi.IsFound != startupOptions.UseBeeApi.IsFound)
-                throw new ArgumentException(
-                    "--api-key, --api-key-file, --bee, --dry and --gateway-url are accepted only before the first command");
-            
+
             IoService.WriteLine($"Etherna CLI (v{appVersionService.CurrentVersion})");
             IoService.WriteLine();
 

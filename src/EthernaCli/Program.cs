@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper;
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Commands;
 using Etherna.Cli.Services;
@@ -34,41 +35,49 @@ namespace Etherna.Cli
         // Methods.
         public static async Task<int> Main(string[] args)
         {
-            /****
-             * WORKAROUND
-             * Arguments are parsed twice: once here upfront, and again with full validation inside
-             * EthernaCommand.RunAsync. This is still required because some service registrations
-             * need parsed root options (the api key, or its file, handed to the authentication
-             * service, the gateway client compatibility, dry mode and url).
-             * To be removed when options parsed by commands become accessible from DI (CliHelper
-             * evolution), and the gateway client registration can read its settings lazily (SDK).
-             */
-            var ethernaCommandOptions = new EthernaCommandOptions();
+            var ioService = new ConsoleIoService();
+
+#pragma warning disable CA1031
             try
             {
-                ethernaCommandOptions.ParseArgs(args);
+                var services = new ServiceCollection();
+                var commandLine = ConfigureServices(services, args);
+                await using var serviceProvider = services.BuildServiceProvider();
+
+                // Start etherna command.
+                await serviceProvider.GetRequiredService<ICommandManager>().ExecuteAsync(commandLine);
+                return SuccessExitCode;
             }
-            catch (ArgumentException)
+            catch (ArgumentException e)
             {
-                //something else than a root option at the start of the args, like a help request, or a
-                //mistake: RunAsync parses the args again, and reports the real mistakes
+                //a mistake in the args: its message is meant for the user
+                ioService.WriteErrorLine(e.Message);
+                return FailureExitCode;
             }
-            /* END WORKAROUND
-             ****/
+            catch (Exception e)
+            {
+                ioService.WriteLine();
+                ioService.WriteLine(e.ToString());
+                return FailureExitCode;
+            }
+#pragma warning restore CA1031
+        }
 
-            // Setup DI.
-            var services = new ServiceCollection();
-
+        // Internal methods.
+        /// <summary>
+        /// Register the services of the program, with the Etherna clients configured by the options of the etherna
+        /// command, wherever the args give them
+        /// </summary>
+        /// <param name="services">The services to register to</param>
+        /// <param name="args">The args of the program</param>
+        /// <returns>The command line parsed from the args, which the services are configured for</returns>
+        /// <exception cref="ArgumentException">The args are not valid. The message is meant for the user</exception>
+        internal static ParsedCommandLine ConfigureServices(IServiceCollection services, string[] args)
+        {
             //services
             services.AddCoreServices();
-            services.AddSingleton(new AuthenticationServiceOptions
-            {
-                ApiKey = ethernaCommandOptions.ApiKey.Value,
-                ApiKeyFilePath = ethernaCommandOptions.ApiKeyFilePath.Value
-            });
-            services.AddSingleton(ethernaCommandOptions);
-            services.AddCliHelper<ConsoleIoService>()
-                .AddCommand<Commands.EthernaCommand>(subCommands => subCommands
+            var commands = services.AddCliHelper<ConsoleIoService>()
+                .AddCommand<EthernaCommand>(subCommands => subCommands
                     .AddCommand<Commands.Etherna.ChunkCommand>(subCommands => subCommands
                         .AddCommand<Commands.Etherna.Chunk.CreateCommand>()
                         .AddCommand<Commands.Etherna.Chunk.UploadCommand>())
@@ -83,7 +92,17 @@ namespace Etherna.Cli
                         .AddCommand<Commands.Etherna.Resource.PinCommand>()
                         .AddCommand<Commands.Etherna.Resource.UnpinCommand>())
                     .AddCommand<Commands.Etherna.UploadCommand>());
-            
+
+            // Parse the args, before the services they configure are built.
+            var commandLine = commands.Parse<EthernaCommand>(args);
+            var ethernaCommandOptions = commandLine.GetOptions<EthernaCommandOptions>();
+
+            services.AddSingleton(new AuthenticationServiceOptions
+            {
+                ApiKey = ethernaCommandOptions.ApiKey.Value,
+                ApiKeyFilePath = ethernaCommandOptions.ApiKeyFilePath.Value
+            });
+
             // Register etherna service clients.
             var ethernaClientsBuilder = services.AddEthernaUserClients(
                 CommonConsts.EthernaCliClientId,
@@ -110,31 +129,7 @@ namespace Etherna.Cli
 #endif
                 );
 
-            var serviceProvider = services.BuildServiceProvider();
-            
-            // Start etherna command.
-            var ethernaCommand = serviceProvider.GetRequiredService<EthernaCommand>();
-            var ioService = serviceProvider.GetRequiredService<IIoService>();
-
-#pragma warning disable CA1031
-            try
-            {
-                await ethernaCommand.RunAsync(args);
-                return SuccessExitCode;
-            }
-            catch (ArgumentException e)
-            {
-                //a mistake in the args: its message is meant for the user
-                ioService.WriteErrorLine(e.Message);
-                return FailureExitCode;
-            }
-            catch (Exception e)
-            {
-                ioService.WriteLine();
-                ioService.WriteLine(e.ToString());
-                return FailureExitCode;
-            }
-#pragma warning restore CA1031
+            return commandLine;
         }
     }
 }
