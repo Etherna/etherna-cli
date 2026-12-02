@@ -233,6 +233,27 @@ namespace Etherna.Cli
             Assert.Equal(1, exitCode);
         }
 
+        [Fact]
+        public async Task Main_WritesAnUnexpectedErrorInFullOnTheStandardError()
+        {
+            // Setup.
+            using var tempDirectory = new TempDirectory();
+
+            // Action.
+            //-i keeps the update check off GitHub
+            var exitCode = await Program.Main(
+                ["-i", "chunk", "create", tempDirectory.GetPath("missing"), tempDirectory.GetPath("chunks")]);
+
+            // Assert.
+            Assert.Equal(1, exitCode);
+            Assert.StartsWith(
+                "System.IO.FileNotFoundException: Source path does not exist",
+                error.ToString(),
+                StringComparison.Ordinal);
+            Assert.Contains("   at ", error.ToString());
+            Assert.DoesNotContain("Exception", output.ToString());
+        }
+
         [Theory]
         [InlineData("etherna upload: '--not-an-option' is not a valid option.", "upload", "--not-an-option", "source")]
         [InlineData("etherna: '--not-an-option' is not a valid option.", "--not-an-option")]
