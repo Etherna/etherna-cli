@@ -16,9 +16,6 @@ using Etherna.CliHelper.Commands.Models;
 
 namespace Etherna.Cli.Commands.Etherna
 {
-    internal sealed class PostageCommand : CommandBase
-    {
-        // Properties.
-        public override string Description => "Manage postage batches";
-    }
+    [CommandDescription("Manage postage batches")]
+    internal sealed class PostageCommand : CommandBase;
 }

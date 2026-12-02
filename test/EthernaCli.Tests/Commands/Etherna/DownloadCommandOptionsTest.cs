@@ -12,8 +12,6 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
-using Etherna.CliHelper.Services;
-using Moq;
 using System;
 using Xunit;
 
@@ -21,9 +19,6 @@ namespace Etherna.Cli.Commands.Etherna
 {
     public class DownloadCommandOptionsTest
     {
-        // Fields.
-        private readonly Mock<IIoService> ioServiceMock = new();
-
         // Tests.
         [Theory]
         [InlineData("-a")]
@@ -34,7 +29,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new DownloadCommandOptions();
 
             // Action.
-            options.ParseArgs([option], ioServiceMock.Object);
+            options.ParseArgs([option]);
 
             // Assert.
             Assert.True(options.RunAnonymously.IsFound);
@@ -49,7 +44,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new DownloadCommandOptions();
 
             // Action.
-            options.ParseArgs([option, "/my/output"], ioServiceMock.Object);
+            options.ParseArgs([option, "/my/output"]);
 
             // Assert.
             Assert.Equal("/my/output", options.OutputPath.Value);
@@ -62,7 +57,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new DownloadCommandOptions();
 
             // Action.
-            options.ParseArgs([], ioServiceMock.Object);
+            options.ParseArgs([]);
 
             // Assert.
             Assert.Equal(Environment.CurrentDirectory, options.OutputPath.Value);
@@ -78,7 +73,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new DownloadCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs([option], ioServiceMock.Object));
+            Assert.Throws<ArgumentException>(() => options.ParseArgs([option]));
         }
     }
 }

@@ -19,10 +19,12 @@ using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk;
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna.Resource
 {
+    [CommandDescription("List resources", PrintHelpWithNoArgs = false)]
     internal sealed class ListCommand(
         IAuthenticationService authService,
         IEthernaUserGatewayClient ethernaGatewayClient,
@@ -30,12 +32,8 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         ISwarmClient swarmClient)
         : CommandBase
     {
-        // Properties.
-        public override string Description => "List resources";
-        public override bool PrintHelpWithNoArgs => false;
-
         // Methods.
-        protected override async Task ExecuteAsync(string[] commandArgs)
+        protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
@@ -47,7 +45,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             await authService.SignInAsync();
 
             // List pinned resources.
-            var pinnedResources = await gatewayService.GetAllPinsAsync();
+            var pinnedResources = await gatewayService.GetAllPinsAsync(cancellationToken: cancellationToken);
             IoService.WriteLine($"Pinned resources: {pinnedResources.Length}");
             foreach (var reference in pinnedResources)
                 IoService.WriteLine($"  {reference}");
@@ -56,7 +54,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             if (swarmClient.ApiCompatibility == SwarmClients.Bee)
                 return;
 
-            var trafficFundedResources = (await ethernaGatewayClient.GetDownloadFundedResourcesByUserAsync()).ToArray();
+            var trafficFundedResources = (await ethernaGatewayClient.GetDownloadFundedResourcesByUserAsync(cancellationToken)).ToArray();
             IoService.WriteLine($"Resources with funded traffic: {trafficFundedResources.Length}");
             foreach (var hash in trafficFundedResources)
                 IoService.WriteLine($"  {hash}");

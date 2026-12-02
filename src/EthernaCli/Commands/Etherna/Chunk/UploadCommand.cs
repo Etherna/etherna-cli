@@ -25,29 +25,26 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.WebSockets;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna.Chunk
 {
+    [CommandDescription("Upload chunks from a directory")]
     internal sealed class UploadCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService,
         IPostageBatchService postageBatchService,
         TimeProvider timeProvider)
-        : CommandBase
+        : CommandBase<UploadCommandArguments, UploadCommandOptions>
     {
         // Consts.
         private ushort ChunkBatchMaxSize = 25000;
         private const int UploadMaxRetry = 10;
         private readonly TimeSpan UploadRetryTimeSpan = TimeSpan.FromSeconds(5);
 
-        // Properties.
-        public override UploadCommandArguments Arguments { get; } = new();
-        public override string Description => "Upload chunks from a directory";
-        public override UploadCommandOptions Options { get; } = new();
-
         // Methods.
-        protected override async Task ExecuteAsync(string[] commandArgs)
+        protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
@@ -109,11 +106,12 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                         foreach (var chunkFile in chunkBatchFiles)
                             chunkBatch.Add(new SwarmCac(
                                 Path.GetFileNameWithoutExtension(chunkFile),
-                                await File.ReadAllBytesAsync(chunkFile)));
+                                await File.ReadAllBytesAsync(chunkFile, cancellationToken)));
                         
                         await gatewayService.ChunksBulkUploadAsync(
                             chunkBatch.ToArray(),
-                            batchId);
+                            batchId,
+                            cancellationToken: cancellationToken);
                         retry = 0;
 
                         totalUploaded += chunkBatchFiles.Length;
@@ -133,7 +131,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                     if (retry + 1 < UploadMaxRetry)
                     {
                         IoService.WriteLine("Retry...");
-                        await Task.Delay(UploadRetryTimeSpan, timeProvider);
+                        await Task.Delay(UploadRetryTimeSpan, timeProvider, cancellationToken);
                     }
                 }
             }

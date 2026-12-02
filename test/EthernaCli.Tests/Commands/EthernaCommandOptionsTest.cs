@@ -12,8 +12,6 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
-using Etherna.CliHelper.Services;
-using Moq;
 using System;
 using Xunit;
 
@@ -21,9 +19,6 @@ namespace Etherna.Cli.Commands
 {
     public class EthernaCommandOptionsTest
     {
-        // Fields.
-        private readonly Mock<IIoService> ioServiceMock = new();
-
         // Tests.
         [Theory]
         [InlineData("-ik", "my-key")]
@@ -34,27 +29,11 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Action.
-            options.ParseArgs(args, ioServiceMock.Object);
+            options.ParseArgs(args);
 
             // Assert.
             Assert.Equal("my-key", options.ApiKey.Value);
             Assert.True(options.IgnoreUpdate.IsFound);
-        }
-
-        [Fact]
-        public void ParseArgs_ReadsOnlyTheOptionsBeforeTheFirstCommand()
-        {
-            // Setup.
-            var options = new EthernaCommandOptions();
-
-            // Action.
-            var result = options.ParseArgs(["-i", "upload", "-k", "my-key", "--bee"], ioServiceMock.Object);
-
-            // Assert.
-            Assert.Equal(1, result);
-            Assert.True(options.IgnoreUpdate.IsFound);
-            Assert.Null(options.ApiKey.Value);
-            Assert.False(options.UseBeeApi.IsFound);
         }
 
         [Theory]
@@ -66,7 +45,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Action.
-            var result = options.ParseArgs([option, "my-key"], ioServiceMock.Object);
+            var result = options.ParseArgs([option, "my-key"]);
 
             // Assert.
             Assert.Equal(2, result);
@@ -80,7 +59,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Action.
-            var result = options.ParseArgs(["--api-key-file", "key.txt"], ioServiceMock.Object);
+            var result = options.ParseArgs(["--api-key-file", "key.txt"]);
 
             // Assert.
             Assert.Equal(2, result);
@@ -95,7 +74,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Action.
-            options.ParseArgs(["--bee"], ioServiceMock.Object);
+            options.ParseArgs(["--bee"]);
 
             // Assert.
             Assert.True(options.UseBeeApi.IsFound);
@@ -110,7 +89,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Action.
-            options.ParseArgs(["--gateway-url", gatewayUrl], ioServiceMock.Object);
+            options.ParseArgs(["--gateway-url", gatewayUrl]);
 
             // Assert.
             Assert.Equal(gatewayUrl, options.CustomGatewayUrl.Value);
@@ -125,7 +104,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Action.
-            options.ParseArgs([option], ioServiceMock.Object);
+            options.ParseArgs([option]);
 
             // Assert.
             Assert.True(options.IgnoreUpdate.IsFound);
@@ -138,7 +117,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Action.
-            var result = options.ParseArgs([], ioServiceMock.Object);
+            var result = options.ParseArgs([]);
 
             // Assert.
             Assert.Equal(0, result);
@@ -161,7 +140,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs([option], ioServiceMock.Object));
+            Assert.Throws<ArgumentException>(() => options.ParseArgs([option]));
         }
 
         [Theory]
@@ -173,11 +152,8 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(args, ioServiceMock.Object));
-            Assert.Equal("Errors with command options", exception.Message);
-            ioServiceMock.Verify(
-                io => io.WriteError(It.Is<string>(errors => errors.Contains(expectedError))),
-                Times.Once);
+            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(args));
+            Assert.Contains(expectedError, exception.Message);
         }
 
         [Theory]
@@ -192,7 +168,7 @@ namespace Etherna.Cli.Commands
 
             // Assert.
             var exception = Assert.Throws<ArgumentException>(
-                () => options.ParseArgs(["--gateway-url", gatewayUrl], ioServiceMock.Object));
+                () => options.ParseArgs(["--gateway-url", gatewayUrl]));
             Assert.Equal(
                 $"'{gatewayUrl}' is not an absolute http or https url for --gateway-url.",
                 exception.Message);
@@ -209,7 +185,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(args, ioServiceMock.Object));
+            Assert.Throws<ArgumentException>(() => options.ParseArgs(args));
         }
     }
 }

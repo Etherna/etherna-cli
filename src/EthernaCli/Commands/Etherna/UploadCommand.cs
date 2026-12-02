@@ -18,29 +18,26 @@ using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Models;
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna
 {
+    [CommandDescription("Upload files and directories to Swarm")]
     internal sealed class UploadCommand(
         IAuthenticationService authService,
         IFileService fileService,
         IGatewayService gatewayService,
         IPostageBatchService postageBatchService,
         TimeProvider timeProvider)
-        : CommandBase
+        : CommandBase<UploadCommandArguments, UploadCommandOptions>
     {
         // Consts.
         private const int UploadMaxRetry = 10;
         private readonly TimeSpan UploadRetryTimeSpan = TimeSpan.FromSeconds(5);
 
-        // Properties.
-        public override UploadCommandArguments Arguments { get; } = new();
-        public override string Description => "Upload files and directories to Swarm";
-        public override UploadCommandOptions Options { get; } = new();
-
         // Methods.
-        protected override async Task ExecuteAsync(string[] commandArgs)
+        protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
@@ -86,7 +83,8 @@ namespace Etherna.Cli.Commands.Etherna
                                 name: Path.GetFileName(path),
                                 contentType: mimeType,
                                 redundancyLevel: Options.RedundancyLevel.Value,
-                                pin: Options.Pin.IsFound);
+                                pin: Options.Pin.IsFound,
+                                cancellationToken: cancellationToken);
                         }
                         else if (Directory.Exists(path)) //is a directory
                         {
@@ -95,7 +93,8 @@ namespace Etherna.Cli.Commands.Etherna
                                 postageBatchId,
                                 compactLevel: Options.CompactLevel.Value,
                                 redundancyLevel: Options.RedundancyLevel.Value,
-                                pin: Options.Pin.IsFound);
+                                pin: Options.Pin.IsFound,
+                                cancellationToken: cancellationToken);
                         }
                         else //invalid path
                             throw new InvalidOperationException($"Path {path} is not valid");
@@ -113,7 +112,7 @@ namespace Etherna.Cli.Commands.Etherna
                         if (i + 1 < UploadMaxRetry)
                         {
                             IoService.WriteLine("Retry...");
-                            await Task.Delay(UploadRetryTimeSpan, timeProvider);
+                            await Task.Delay(UploadRetryTimeSpan, timeProvider, cancellationToken);
                         }
                     }
 #pragma warning restore CA1031
@@ -127,7 +126,7 @@ namespace Etherna.Cli.Commands.Etherna
 #pragma warning disable CA1031
                     try
                     {
-                        await gatewayService.FundResourceDownloadAsync(reference.Hash);
+                        await gatewayService.FundResourceDownloadAsync(reference.Hash, cancellationToken: cancellationToken);
                         IoService.WriteLine($"Resource traffic funded");
                     }
                     catch (Exception e)

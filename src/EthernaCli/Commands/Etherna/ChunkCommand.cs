@@ -16,8 +16,6 @@ using Etherna.CliHelper.Commands.Models;
 
 namespace Etherna.Cli.Commands.Etherna
 {
-    internal sealed class ChunkCommand : CommandBase
-    {
-        public override string Description => "Manage swarm chunks";
-    }
+    [CommandDescription("Manage swarm chunks")]
+    internal sealed class ChunkCommand : CommandBase;
 }

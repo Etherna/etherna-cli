@@ -16,21 +16,19 @@ using Etherna.CliHelper.Commands.Models;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna.Resource
 {
+    [CommandDescription("Fund resource traffic to everyone")]
     internal sealed class FundCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService)
-        : CommandBase
+        : CommandWithArgumentsBase<ResourceRefArguments>
     {
-        // Properties.
-        public override ResourceRefArguments Arguments { get; } = new();
-        public override string Description => "Fund resource traffic to everyone";
-
         // Methods.
-        protected override async Task ExecuteAsync(string[] commandArgs)
+        protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
@@ -41,7 +39,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // Fund resource traffic.
             IoService.WriteLine($"Funding traffic of resource {resourceRef}...");
-            await gatewayService.FundResourceDownloadAsync(resourceRef);
+            await gatewayService.FundResourceDownloadAsync(resourceRef, cancellationToken: cancellationToken);
             IoService.WriteLine("Resource traffic funded");
         }
     }

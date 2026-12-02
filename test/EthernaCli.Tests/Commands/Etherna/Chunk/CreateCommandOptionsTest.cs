@@ -12,8 +12,6 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
-using Etherna.CliHelper.Services;
-using Moq;
 using System;
 using Xunit;
 
@@ -21,9 +19,6 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
 {
     public class CreateCommandOptionsTest
     {
-        // Fields.
-        private readonly Mock<IIoService> ioServiceMock = new();
-
         // Tests.
         [Fact]
         public void ParseArgs_SetsTheIndexFilename()
@@ -32,7 +27,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var options = new CreateCommandOptions();
 
             // Action.
-            options.ParseArgs(["--index-filename", "index.html"], ioServiceMock.Object);
+            options.ParseArgs(["--index-filename", "index.html"]);
 
             // Assert.
             Assert.Equal("index.html", options.IndexFilename.Value);
@@ -45,7 +40,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var options = new CreateCommandOptions();
 
             // Action.
-            options.ParseArgs([], ioServiceMock.Object);
+            options.ParseArgs([]);
 
             // Assert.
             Assert.Null(options.IndexFilename.Value);
@@ -58,7 +53,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["--index-filename"], ioServiceMock.Object));
+            Assert.Throws<ArgumentException>(() => options.ParseArgs(["--index-filename"]));
         }
     }
 }

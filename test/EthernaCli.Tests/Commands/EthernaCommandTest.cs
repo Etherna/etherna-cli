@@ -40,7 +40,7 @@ namespace Etherna.Cli.Commands
         public void Description_DescribesTheProgram()
         {
             // Setup.
-            var command = BuildCommand([]);
+            var command = BuildCommand();
 
             // Assert.
             Assert.Equal("etherna", command.Name);
@@ -54,7 +54,7 @@ namespace Etherna.Cli.Commands
         {
             // Setup.
             string[] args = ["chunk", "create", "missing-source", "chunks"];
-            var command = BuildCommand(args);
+            var command = BuildCommand();
 
             // Action.
             await Record.ExceptionAsync(() => command.RunAsync(args));
@@ -70,7 +70,7 @@ namespace Etherna.Cli.Commands
         public async Task RunAsync_DoesNotCheckTheNewVersionsWhenUpdatesAreIgnored(params string[] args)
         {
             // Setup.
-            var command = BuildCommand(args);
+            var command = BuildCommand();
 
             // Assert.
             await AssertSubCommandRunAsync(command, args);
@@ -83,7 +83,7 @@ namespace Etherna.Cli.Commands
         public async Task RunAsync_PrintsThatTheRunIsDryOnlyInDryMode(int expectedPrints, params string[] args)
         {
             // Setup.
-            var command = BuildCommand(args);
+            var command = BuildCommand();
 
             // Assert.
             await AssertSubCommandRunAsync(command, args);
@@ -98,7 +98,7 @@ namespace Etherna.Cli.Commands
         public async Task RunAsync_PrintsTheHelpWithItsCommandsAndOptions(params string[] args)
         {
             // Setup.
-            var command = BuildCommand(args);
+            var command = BuildCommand();
 
             // Action.
             await command.RunAsync(args);
@@ -126,7 +126,7 @@ namespace Etherna.Cli.Commands
         {
             // Setup.
             string[] args = ["chunk", "create", "missing-source", "chunks"];
-            var command = BuildCommand(args);
+            var command = BuildCommand();
 
             // Assert.
             await AssertSubCommandRunAsync(command, args);
@@ -138,7 +138,7 @@ namespace Etherna.Cli.Commands
             // Setup.
             appVersionServiceMock.Setup(v => v.CheckNewVersionAsync()).ReturnsAsync(true);
             string[] args = ["chunk", "create", "missing-source", "chunks"];
-            var command = BuildCommand(args);
+            var command = BuildCommand();
 
             // Action.
             //the sub command would throw: it doesn't find its source
@@ -149,35 +149,13 @@ namespace Etherna.Cli.Commands
         }
 
         [Theory]
-        [InlineData("chunk", "create", "--bee", "source", "chunks")]
-        [InlineData("chunk", "create", "--dry", "source", "chunks")]
-        [InlineData("chunk", "--gateway-url", "http://localhost:1633/", "create", "source", "chunks")]
-        [InlineData("chunk", "create", "-k", "id.secret", "source", "chunks")]
-        [InlineData("chunk", "create", "--api-key-file", "key.txt", "source", "chunks")]
-        [InlineData("-i", "chunk", "create", "-k", "id.secret", "source", "chunks")]
-        [InlineData("--bee", "chunk", "create", "--api-key", "id.secret", "source", "chunks")]
-        public async Task RunAsync_ThrowsWithAnOptionOfTheServicesAfterTheFirstCommand(params string[] args)
-        {
-            // Setup.
-            var command = BuildCommand(args);
-
-            // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args));
-            Assert.Equal(
-                "--api-key, --api-key-file, --bee, --dry and --gateway-url are accepted only before the first command",
-                exception.Message);
-            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Never);
-            chunkServiceMock.VerifyNoOtherCalls();
-        }
-
-        [Theory]
         [InlineData("chunk", "create", "missing-source", "chunks")]
         [InlineData("-i", "chunk", "create", "missing-source", "chunks")]
         public async Task RunAsync_WritesTheRunningVersion(params string[] args)
         {
             // Setup.
             appVersionServiceMock.Setup(v => v.CurrentVersion).Returns(new Version(1, 2, 3, 4));
-            var command = BuildCommand(args);
+            var command = BuildCommand();
 
             // Assert.
             await AssertSubCommandRunAsync(command, args);
@@ -195,22 +173,11 @@ namespace Etherna.Cli.Commands
         }
 
         /// <summary>
-        /// Build the command as the program does: with the root options read at the start of the args
+        /// Build the command with the path of chunk create, over the mocked services
         /// </summary>
-        private EthernaCommand BuildCommand(string[] args)
+        private EthernaCommand BuildCommand()
         {
-            var startupOptions = new EthernaCommandOptions();
-            try
-            {
-                startupOptions.ParseArgs(args, ioServiceMock.Object);
-            }
-            catch (ArgumentException)
-            {
-                //something else than a root option at the start of the args, like a help request
-            }
-
             var services = new ServiceCollection();
-            services.AddSingleton(startupOptions);
             services.AddSingleton(appVersionServiceMock.Object);
             services.AddSingleton(chunkServiceMock.Object);
             services.AddSingleton(fileServiceMock.Object);

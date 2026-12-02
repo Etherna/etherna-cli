@@ -12,9 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
-using Etherna.CliHelper.Services;
 using Etherna.SwarmSdk.Models;
-using Moq;
 using System;
 using Xunit;
 
@@ -22,9 +20,6 @@ namespace Etherna.Cli.Commands.Etherna.Postage
 {
     public class CreateCommandOptionsTest
     {
-        // Fields.
-        private readonly Mock<IIoService> ioServiceMock = new();
-
         // Tests.
         [Theory]
         [InlineData("-a")]
@@ -35,7 +30,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Action.
-            options.ParseArgs([option, "414720000", "-d", "20"], ioServiceMock.Object);
+            options.ParseArgs([option, "414720000", "-d", "20"]);
 
             // Assert.
             Assert.Equal(414720000, options.AmountPlur.Value);
@@ -51,7 +46,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Action.
-            options.ParseArgs(["-a", "414720000", option, "20"], ioServiceMock.Object);
+            options.ParseArgs(["-a", "414720000", option, "20"]);
 
             // Assert.
             Assert.Equal(20, options.Depth.Value);
@@ -66,7 +61,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Action.
-            options.ParseArgs(["-a", "414720000", "-d", "20", option, "my-label"], ioServiceMock.Object);
+            options.ParseArgs(["-a", "414720000", "-d", "20", option, "my-label"]);
 
             // Assert.
             Assert.Equal("my-label", options.Label.Value);
@@ -81,7 +76,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Action.
-            options.ParseArgs([option, "30", "-d", "20"], ioServiceMock.Object);
+            options.ParseArgs([option, "30", "-d", "20"]);
 
             // Assert.
             Assert.Equal(30, options.TtlDays.Value);
@@ -95,7 +90,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Action.
-            options.ParseArgs(["-a", "414720000", "-d", "20"], ioServiceMock.Object);
+            options.ParseArgs(["-a", "414720000", "-d", "20"]);
 
             // Assert.
             Assert.Null(options.Label.Value);
@@ -112,7 +107,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(args, ioServiceMock.Object));
+            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(args));
             Assert.Equal(expectedMessage, exception.Message);
         }
 
@@ -123,11 +118,9 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(
-                () => options.ParseArgs(["-a", "414720000", "-d", "48"], ioServiceMock.Object));
-            ioServiceMock.Verify(
-                io => io.WriteError(It.Is<string>(e => e.Contains("-d has value in range [17, 47]."))),
-                Times.Once);
+            var exception = Assert.Throws<ArgumentException>(
+                () => options.ParseArgs(["-a", "414720000", "-d", "48"]));
+            Assert.Contains("-d has value in range [17, 47].", exception.Message);
         }
 
         [Fact]
@@ -137,11 +130,9 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(
-                () => options.ParseArgs(["-a", "414720000", "-d", "16"], ioServiceMock.Object));
-            ioServiceMock.Verify(
-                io => io.WriteError(It.Is<string>(e => e.Contains("-d has value in range [17, 47]."))),
-                Times.Once);
+            var exception = Assert.Throws<ArgumentException>(
+                () => options.ParseArgs(["-a", "414720000", "-d", "16"]));
+            Assert.Contains("-d has value in range [17, 47].", exception.Message);
         }
 
         [Theory]
@@ -153,7 +144,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["-t", ttl, "-d", "20"], ioServiceMock.Object));
+            Assert.Throws<ArgumentException>(() => options.ParseArgs(["-t", ttl, "-d", "20"]));
         }
 
         [Theory]
@@ -165,9 +156,9 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(
-                () => options.ParseArgs(["-a", amount, "-d", "20"], ioServiceMock.Object));
-            ioServiceMock.Verify(io => io.WriteError(It.Is<string>(e => e.Contains("-a has min value 1."))), Times.Once);
+            var exception = Assert.Throws<ArgumentException>(
+                () => options.ParseArgs(["-a", amount, "-d", "20"]));
+            Assert.Contains("-a has min value 1.", exception.Message);
         }
 
         [Fact]
@@ -178,7 +169,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
 
             // Assert.
             Assert.Throws<ArgumentException>(
-                () => options.ParseArgs(["-a", "414720000", "-t", "30", "-d", "20"], ioServiceMock.Object));
+                () => options.ParseArgs(["-a", "414720000", "-t", "30", "-d", "20"]));
         }
 
         [Fact]
@@ -188,7 +179,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["-d", "20"], ioServiceMock.Object));
+            Assert.Throws<ArgumentException>(() => options.ParseArgs(["-d", "20"]));
         }
 
         [Fact]
@@ -198,8 +189,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["-a", "414720000"], ioServiceMock.Object));
-            ioServiceMock.Verify(io => io.WriteError(It.Is<string>(e => e.Contains("--depth is required."))), Times.Once);
+            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(["-a", "414720000"]));
+            Assert.Contains("--depth is required.", exception.Message);
         }
     }
 }

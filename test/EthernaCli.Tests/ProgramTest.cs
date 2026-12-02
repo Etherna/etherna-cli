@@ -12,6 +12,9 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.Cli.Services;
+using Etherna.SwarmSdk;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -25,6 +28,9 @@ namespace Etherna.Cli
     [Collection(ConsoleCollection.Name)]
     public sealed class ProgramTest : IDisposable
     {
+        // Consts.
+        private const string ResourceRef = "f1e4ff753ea1cb923269ed0cda909d13a10d624719edf261e196584e9e764e50";
+
         // Fields.
         private readonly StringWriter error = new();
         private readonly TextWriter originalError = Console.Error;
@@ -47,6 +53,27 @@ namespace Etherna.Cli
         }
 
         // Tests.
+        [Theory]
+        [InlineData("-k", "id.secret", "--bee", "--dry", "--gateway-url", "http://localhost:1633/", "upload", "source")]
+        [InlineData("upload", "-k", "id.secret", "--bee", "--dry", "--gateway-url", "http://localhost:1633/", "source")]
+        [InlineData("resource", "--bee", "-k", "id.secret", "pin", "--gateway-url", "http://localhost:1633/", "--dry", ResourceRef)]
+        public void ConfigureServices_ConfiguresTheClientsWithTheRootOptionsWhereverGiven(params string[] args)
+        {
+            // Setup.
+            var services = new ServiceCollection();
+
+            // Action.
+            Program.ConfigureServices(services, args);
+
+            // Assert.
+            using var serviceProvider = services.BuildServiceProvider();
+            var swarmClient = serviceProvider.GetRequiredService<ISwarmClient>();
+            Assert.Equal(new Uri("http://localhost:1633/"), swarmClient.NodeUrl);
+            Assert.Equal(SwarmClients.Bee, swarmClient.ApiCompatibility);
+            Assert.True(swarmClient.IsDryMode);
+            Assert.Equal("id.secret", serviceProvider.GetRequiredService<AuthenticationServiceOptions>().ApiKey);
+        }
+
         [Theory]
         [InlineData("--api-key", "id.secret")]
         [InlineData("--api-key-file", "missing.txt")] //read only by a command that signs in
@@ -172,9 +199,8 @@ namespace Etherna.Cli
             Assert.Equal(1, exitCode);
             Assert.Equal(
                 """
-                Invalid options:
+                etherna chunk create: invalid options:
                   -k, --api-key-file are mutual exclusive.
-                Errors with command options
                 """,
                 error.ToString().ReplaceLineEndings("\n").Trim());
             Assert.Equal("", output.ToString());
@@ -188,9 +214,9 @@ namespace Etherna.Cli
 
             // Assert.
             var writtenOutput = output.ToString() + error;
+            Assert.StartsWith("etherna postage create: invalid options:", writtenOutput, StringComparison.Ordinal);
             Assert.Contains("--amount, --ttl at least one is required.", writtenOutput);
             Assert.Contains("--depth has value in range [17, 47].", writtenOutput);
-            Assert.EndsWith("Errors with command options", writtenOutput.Trim(), StringComparison.Ordinal);
             Assert.DoesNotContain("   at ", writtenOutput);
         }
 
