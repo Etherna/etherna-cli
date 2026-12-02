@@ -24,7 +24,7 @@ namespace Etherna.Cli.Services
 
         // Methods.
         /// <summary>
-        /// Write the running version, and the last release published on GitHub when it is newer
+        /// Write the last release published on GitHub when it is newer than the running version
         /// </summary>
         /// <returns>True when a newer release is available</returns>
         Task<bool> CheckNewVersionAsync();

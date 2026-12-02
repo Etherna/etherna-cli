@@ -71,6 +71,29 @@ namespace Etherna.Cli.Services
         }
 
         [Fact]
+        public async Task CheckNewVersionAsync_GivesUpWhenGitHubDoesNotAnswerInTime()
+        {
+            // Setup.
+            //the timeout elapses at once on the instant time provider, before GitHub answers
+            var timeProvider = new InstantTimeProvider();
+            var appVersionService = BuildAppVersionService(
+                _ => BuildReleasesResponse(BuildRelease("v999.0.0")),
+                timeProvider);
+
+            // Action.
+            var result = await appVersionService.CheckNewVersionAsync();
+
+            // Assert.
+            Assert.False(result);
+            Assert.Equal([TimeSpan.FromSeconds(10)], timeProvider.Delays);
+            ioServiceMock.Verify(
+                io => io.WriteErrorLine(It.Is<string>(e =>
+                    e.Contains("Unable to check last version on GitHub") &&
+                    e.Contains("Error: GitHub didn't answer within 10 seconds"))),
+                Times.Once);
+        }
+
+        [Fact]
         public async Task CheckNewVersionAsync_ReportsAFailedRequest()
         {
             // Setup.
@@ -187,19 +210,6 @@ namespace Etherna.Cli.Services
         }
 
         [Fact]
-        public async Task CheckNewVersionAsync_WritesTheRunningVersion()
-        {
-            // Setup.
-            var appVersionService = BuildAppVersionService(_ => BuildReleasesResponse());
-
-            // Action.
-            await appVersionService.CheckNewVersionAsync();
-
-            // Assert.
-            ioServiceMock.Verify(io => io.WriteLine($"Etherna CLI (v{GetAssemblyFileVersion()})"), Times.Once);
-        }
-
-        [Fact]
         public void CurrentVersion_IsTheFileVersionOfTheAssembly()
         {
             // Setup.
@@ -230,7 +240,9 @@ namespace Etherna.Cli.Services
         /// <summary>
         /// Build the service on a client answering from memory, instead of the GitHub api
         /// </summary>
-        private AppVersionService BuildAppVersionService(Func<HttpRequestMessage, HttpResponseMessage> buildResponse)
+        private AppVersionService BuildAppVersionService(
+            Func<HttpRequestMessage, HttpResponseMessage> buildResponse,
+            TimeProvider? timeProvider = null)
         {
             httpClientFactoryMock
                 .Setup(f => f.CreateClient(It.IsAny<string>()))
@@ -240,7 +252,10 @@ namespace Etherna.Cli.Services
                     return buildResponse(request);
                 })));
 
-            return new AppVersionService(httpClientFactoryMock.Object, ioServiceMock.Object);
+            return new AppVersionService(
+                httpClientFactoryMock.Object,
+                ioServiceMock.Object,
+                timeProvider ?? TimeProvider.System);
         }
 
         /// <summary>
