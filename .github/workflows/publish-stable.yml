@@ -22,6 +22,8 @@ jobs:
     # only on the one of the runner. Windows and macOS link with the toolchains of their runners, which target every
     # architecture.
     strategy:
+      # A failing build doesn't cancel the others: a run reports every package.
+      fail-fast: false
       matrix:
         include:
           - kind: linux-x64
@@ -115,6 +117,7 @@ jobs:
 
     # Each package runs on the oldest runner of its architecture that GitHub offers: none runs linux-arm.
     strategy:
+      fail-fast: false
       matrix:
         include:
           - kind: linux-x64
