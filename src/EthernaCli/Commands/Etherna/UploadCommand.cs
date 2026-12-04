@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
+using Etherna.Cli.Extensions;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Models;
@@ -110,7 +111,8 @@ namespace Etherna.Cli.Commands.Etherna
                         uploadSucceeded = true;
                     }
 #pragma warning disable CA1031
-                    catch (Exception e) when (!cancellationToken.IsCancellationRequested) //a canceled run doesn't retry
+                    //neither a canceled run nor a session over can succeed retrying
+                    catch (Exception e) when (!cancellationToken.IsCancellationRequested && e.FindSessionEnded() is null)
                     {
                         IoService.WriteErrorLine($"Error uploading {path}");
                         IoService.WriteException(e);

@@ -30,18 +30,46 @@ namespace Etherna.Cli.Services
         : IAuthenticationService
     {
         // Methods.
+        public async Task LogInAsync(CancellationToken cancellationToken = default)
+        {
+            await SignInNewSessionAsync(await ReadApiKeyAsync(cancellationToken), cancellationToken);
+            await ethernaSignInService.SaveSessionAsync(cancellationToken);
+
+            var userName = await ethernaOpenIdConnectClient.GetUsernameAsync(cancellationToken);
+            ioService.WriteLine($"User {userName} authenticated");
+        }
+
         public async Task SignInAsync(CancellationToken cancellationToken = default)
         {
-            // Read the api key from its file.
-            var apiKey = options.ApiKey;
-            if (options.ApiKeyFilePath is not null)
-            {
-                if (!File.Exists(options.ApiKeyFilePath))
-                    throw new ArgumentException($"Api key file \"{options.ApiKeyFilePath}\" does not exist");
+            //an api key given to the command is used in place of the saved session, which is left as it is
+            var apiKey = await ReadApiKeyAsync(cancellationToken);
+            var isSessionRestored =
+                apiKey is null && await ethernaSignInService.TryRestoreSessionAsync(cancellationToken);
+            if (!isSessionRestored)
+                await SignInNewSessionAsync(apiKey, cancellationToken);
 
-                apiKey = (await File.ReadAllTextAsync(options.ApiKeyFilePath, cancellationToken)).Trim();
-            }
+            // Get info from authenticated user.
+            var userName = await ethernaOpenIdConnectClient.GetUsernameAsync(cancellationToken);
 
+            ioService.WriteLine(isSessionRestored
+                ? $"User {userName} authenticated with the saved session"
+                : $"User {userName} authenticated");
+        }
+
+        // Helpers.
+        private async Task<string?> ReadApiKeyAsync(CancellationToken cancellationToken)
+        {
+            if (options.ApiKeyFilePath is null)
+                return options.ApiKey;
+
+            if (!File.Exists(options.ApiKeyFilePath))
+                throw new ArgumentException($"Api key file \"{options.ApiKeyFilePath}\" does not exist");
+
+            return (await File.ReadAllTextAsync(options.ApiKeyFilePath, cancellationToken)).Trim();
+        }
+
+        private async Task SignInNewSessionAsync(string? apiKey, CancellationToken cancellationToken)
+        {
             try
             {
                 if (apiKey is null) //"code" grant flow
@@ -54,11 +82,6 @@ namespace Etherna.Cli.Services
                 ioService.WriteErrorLine("Error during authentication.");
                 throw;
             }
-
-            // Get info from authenticated user.
-            var userName = await ethernaOpenIdConnectClient.GetUsernameAsync(cancellationToken);
-
-            ioService.WriteLine($"User {userName} authenticated");
         }
     }
 }

@@ -26,6 +26,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -200,6 +201,8 @@ namespace Etherna.Cli
         [InlineData(new[] { "chunk", "create" }, "Usage:  etherna chunk create [OPTIONS] SOURCE OUTPUT_DIR")]
         [InlineData(new[] { "chunk", "upload", "-h" }, "Usage:  etherna chunk upload [OPTIONS] CHUNK_DIR")]
         [InlineData(new[] { "download", "--help" }, "Usage:  etherna download [OPTIONS] RESOURCE")]
+        [InlineData(new[] { "login", "--help" }, "Usage:  etherna login [OPTIONS]")]
+        [InlineData(new[] { "logout", "-h" }, "Usage:  etherna logout [OPTIONS]")]
         [InlineData(new[] { "postage" }, "Usage:  etherna postage [OPTIONS] COMMAND")]
         [InlineData(new[] { "postage", "create" }, "Usage:  etherna postage create OPTIONS")]
         [InlineData(new[] { "postage", "info" }, "Usage:  etherna postage info [OPTIONS] POSTAGE_ID")]
@@ -435,6 +438,31 @@ namespace Etherna.Cli
             ioServiceMock.Verify(io => io.WriteErrorLine(It.Is<string>(v => v.StartsWith("System.IO.FileNotFoundException: Source path does not exist", StringComparison.Ordinal)), false), Times.Once);
             Assert.Equal("", output.ToString());
             Assert.Equal("", error.ToString());
+        }
+
+        [Theory]
+        [InlineData("thrown")]
+        [InlineData("wrapped")]
+        [InlineData("aggregated")]
+        public void WriteRunError_ReportsTheEndOfTheSession(string shape)
+        {
+            // Setup.
+            var sessionEnded = new EthernaSessionEndedException("The session is over, sign in again: invalid_grant");
+            Exception exception = shape switch
+            {
+                "thrown" => sessionEnded,
+                "wrapped" => new InvalidOperationException("Can't fund the traffic", sessionEnded),
+                _ => new AggregateException(new HttpRequestException("Connection refused"), sessionEnded)
+            };
+            var ioServiceMock = new Mock<IIoService>();
+
+            // Action.
+            Program.WriteRunError(ioServiceMock.Object, exception, false);
+
+            // Assert.
+            ioServiceMock.Verify(
+                io => io.WriteErrorLine("The session is over: sign in again, with 'etherna login' to keep the new session", false),
+                Times.Once);
         }
 
         // Helpers.

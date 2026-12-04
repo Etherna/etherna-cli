@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
+using Etherna.Cli.Extensions;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Models;
@@ -129,7 +130,9 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                         or WebSocketException
                         or OperationCanceledException
                         or TimeoutException) &&
-                    !cancellationToken.IsCancellationRequested) //a canceled run doesn't retry
+                    //neither a canceled run nor a session over can succeed retrying
+                    !cancellationToken.IsCancellationRequested &&
+                    e.FindSessionEnded() is null)
                 {
                     IoService.WriteErrorLine("Error uploading chunks");
                     IoService.WriteException(e);

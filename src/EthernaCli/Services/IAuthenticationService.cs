@@ -20,7 +20,15 @@ namespace Etherna.Cli.Services
     internal interface IAuthenticationService
     {
         /// <summary>
-        /// Sign in the user: with the api key when it is given, in the browser otherwise
+        /// Log in the user, with the api key when it is given, in the browser otherwise, and save the session for
+        /// the next commands, in place of the one saved before
+        /// </summary>
+        /// <param name="cancellationToken">The cancellation token, also stopping the wait for the browser</param>
+        Task LogInAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sign in the user for a command: with the api key when it is given, with the saved session otherwise,
+        /// and in the browser when no session is saved
         /// </summary>
         /// <param name="cancellationToken">The cancellation token, also stopping the wait for the browser</param>
         Task SignInAsync(CancellationToken cancellationToken = default);

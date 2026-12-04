@@ -46,6 +46,31 @@ namespace Etherna.Cli.Services
         [Theory]
         [InlineData(null)]
         [InlineData("id.secret")]
+        public async Task LogInAsync_SavesANewSignIn(string? apiKey)
+        {
+            // Setup.
+            //a saved session that a login doesn't reuse
+            ethernaSignInServiceMock
+                .Setup(s => s.TryRestoreSessionAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+            var authenticationService = BuildAuthenticationService(apiKey);
+
+            // Action.
+            await authenticationService.LogInAsync(TestContext.Current.CancellationToken);
+
+            // Assert.
+            if (apiKey is null)
+                ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
+            else
+                ethernaSignInServiceMock.Verify(s => s.SignInAsync(apiKey, It.IsAny<CancellationToken>()), Times.Once);
+            ethernaSignInServiceMock.Verify(s => s.SaveSessionAsync(It.IsAny<CancellationToken>()), Times.Once);
+            ethernaSignInServiceMock.Verify(s => s.TryRestoreSessionAsync(It.IsAny<CancellationToken>()), Times.Never);
+            ioServiceMock.Verify(io => io.WriteLine("User alice authenticated"), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("id.secret")]
         public async Task SignInAsync_HandsTheCancellationTokenToTheSignIn(string? apiKey)
         {
             // Setup.
@@ -57,7 +82,10 @@ namespace Etherna.Cli.Services
 
             // Assert.
             if (apiKey is null)
+            {
+                ethernaSignInServiceMock.Verify(s => s.TryRestoreSessionAsync(cancellation.Token), Times.Once);
                 ethernaSignInServiceMock.Verify(s => s.SignInAsync(cancellation.Token), Times.Once);
+            }
             else
                 ethernaSignInServiceMock.Verify(s => s.SignInAsync(apiKey, cancellation.Token), Times.Once);
             ethernaOpenIdConnectClientMock.Verify(c => c.GetUsernameAsync(cancellation.Token), Times.Once);
@@ -77,6 +105,24 @@ namespace Etherna.Cli.Services
                 () => authenticationService.SignInAsync(TestContext.Current.CancellationToken));
             ioServiceMock.Verify(io => io.WriteErrorLine("Error during authentication."), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine(It.IsAny<string?>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task SignInAsync_RestoresTheSavedSession()
+        {
+            // Setup.
+            ethernaSignInServiceMock
+                .Setup(s => s.TryRestoreSessionAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+            var authenticationService = BuildAuthenticationService(null);
+
+            // Action.
+            await authenticationService.SignInAsync(TestContext.Current.CancellationToken);
+
+            // Assert.
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            ioServiceMock.Verify(io => io.WriteLine("User alice authenticated with the saved session"), Times.Once);
         }
 
         [Fact]
@@ -113,7 +159,7 @@ namespace Etherna.Cli.Services
         }
 
         [Fact]
-        public async Task SignInAsync_SignsInWithTheBrowserWithoutAnApiKey()
+        public async Task SignInAsync_SignsInWithTheBrowserWithoutAnApiKeyNorASavedSession()
         {
             // Setup.
             var authenticationService = BuildAuthenticationService(null);
@@ -122,8 +168,10 @@ namespace Etherna.Cli.Services
             await authenticationService.SignInAsync(TestContext.Current.CancellationToken);
 
             // Assert.
+            //the sign in of a command is not saved
             ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
             ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            ethernaSignInServiceMock.Verify(s => s.SaveSessionAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Theory]
@@ -140,6 +188,25 @@ namespace Etherna.Cli.Services
                 () => authenticationService.SignInAsync(TestContext.Current.CancellationToken));
             Assert.Equal($"Api key file \"{apiKeyFilePath}\" does not exist", exception.Message);
             ethernaSignInServiceMock.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task SignInAsync_UsesTheApiKeyInPlaceOfTheSavedSession()
+        {
+            // Setup.
+            ethernaSignInServiceMock
+                .Setup(s => s.TryRestoreSessionAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+            var authenticationService = BuildAuthenticationService("id.secret");
+
+            // Action.
+            await authenticationService.SignInAsync(TestContext.Current.CancellationToken);
+
+            // Assert.
+            //the saved session is left as it is
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync("id.secret", It.IsAny<CancellationToken>()), Times.Once);
+            ethernaSignInServiceMock.Verify(s => s.TryRestoreSessionAsync(It.IsAny<CancellationToken>()), Times.Never);
+            ethernaSignInServiceMock.Verify(s => s.SaveSessionAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
