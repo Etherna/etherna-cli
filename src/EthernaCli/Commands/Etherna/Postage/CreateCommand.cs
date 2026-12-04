@@ -22,7 +22,11 @@ using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna.Postage
 {
-    [CommandDescription("Create a new postage batch")]
+    [CommandDescription("Create a new postage batch", Details = """
+        The amount is the PLUR (1 BZZ is 10^16 PLUR) paid for each chunk of the batch, and --ttl
+        calculates it from the current price, for the batch to last the days given. A batch of
+        depth D is paid for 2^D chunks, so it costs the amount times 2^D.
+        """)]
     internal sealed class CreateCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService)
@@ -38,7 +42,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
                 throw new ArgumentException("Create postage batch doesn't receive arguments");
             
             // Authenticate user.
-            await authService.SignInAsync();
+            await authService.SignInAsync(cancellationToken);
             
             // Create postage.
             BzzValue amount;

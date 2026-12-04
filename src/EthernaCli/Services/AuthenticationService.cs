@@ -16,8 +16,8 @@ using Etherna.Authentication;
 using Etherna.Authentication.Native;
 using Etherna.CliHelper.Services;
 using System;
-using System.ComponentModel;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Services
@@ -30,7 +30,7 @@ namespace Etherna.Cli.Services
         : IAuthenticationService
     {
         // Methods.
-        public async Task SignInAsync()
+        public async Task SignInAsync(CancellationToken cancellationToken = default)
         {
             // Read the api key from its file.
             var apiKey = options.ApiKey;
@@ -39,29 +39,24 @@ namespace Etherna.Cli.Services
                 if (!File.Exists(options.ApiKeyFilePath))
                     throw new ArgumentException($"Api key file \"{options.ApiKeyFilePath}\" does not exist");
 
-                apiKey = (await File.ReadAllTextAsync(options.ApiKeyFilePath)).Trim();
+                apiKey = (await File.ReadAllTextAsync(options.ApiKeyFilePath, cancellationToken)).Trim();
             }
 
             try
             {
                 if (apiKey is null) //"code" grant flow
-                    await ethernaSignInService.SignInAsync();
+                    await ethernaSignInService.SignInAsync(cancellationToken);
                 else //"password" grant flow
-                    await ethernaSignInService.SignInAsync(apiKey);
+                    await ethernaSignInService.SignInAsync(apiKey, cancellationToken);
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException) //also when the browser can't be opened: the message advises the api key
             {
                 ioService.WriteErrorLine("Error during authentication.");
                 throw;
             }
-            catch (Win32Exception)
-            {
-                ioService.WriteErrorLine("Error opening browser on local system. Try to authenticate with API key.");
-                throw;
-            }
 
             // Get info from authenticated user.
-            var userName = await ethernaOpenIdConnectClient.GetUsernameAsync();
+            var userName = await ethernaOpenIdConnectClient.GetUsernameAsync(cancellationToken);
 
             ioService.WriteLine($"User {userName} authenticated");
         }

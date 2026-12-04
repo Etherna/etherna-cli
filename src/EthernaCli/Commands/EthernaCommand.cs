@@ -20,12 +20,9 @@ using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands
 {
-    [CommandDescription(
-        """
-        A CLI interface to Etherna services.
-
-            Program distributed under AGPLv3 license. Copyright since 2024 by Etherna SA.
-            You can find source code at: https://github.com/Etherna/etherna-cli
+    [CommandDescription("A CLI interface to Etherna services", Details = """
+        Program distributed under AGPLv3 license. Copyright since 2024 by Etherna SA.
+        You can find source code at: https://github.com/Etherna/etherna-cli
         """)]
     internal sealed class EthernaCommand(
         IAppVersionService appVersionService)
@@ -36,16 +33,16 @@ namespace Etherna.Cli.Commands
         {
             ArgumentNullException.ThrowIfNull(commandArgs);
 
-            IoService.WriteLine($"Etherna CLI (v{appVersionService.CurrentVersion})");
+            IoService.WriteLine($"Etherna CLI (v{appVersionService.CurrentVersion})", false);
             IoService.WriteLine();
 
             // Check for new versions, unless they are ignored.
             if (!Options.IgnoreUpdate.IsFound &&
-                await appVersionService.CheckNewVersionAsync())
+                await appVersionService.CheckNewVersionAsync(cancellationToken))
                 return;
 
             if (Options.IsDryRun.IsFound)
-                IoService.WriteLine("Dry Run");
+                IoService.WriteLine("Dry Run", false);
             
             await ExecuteSubCommandAsync(commandArgs, cancellationToken);
         }

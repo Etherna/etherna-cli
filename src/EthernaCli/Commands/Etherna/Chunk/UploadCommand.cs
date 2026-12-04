@@ -30,7 +30,12 @@ using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna.Chunk
 {
-    [CommandDescription("Upload chunks from a directory")]
+    [CommandDescription("Upload chunks from a directory", Details = """
+        The chunks are the .cac files in CHUNK_DIR, like the ones 'etherna chunk create' saves.
+        Without --postage, a new postage batch is bought: deep enough for the chunks, and lasting
+        the --ttl days at the current price. Its depth and its price in BZZ are shown first, and
+        the purchase waits for a confirmation, unless --auto-purchase is given.
+        """)]
     internal sealed class UploadCommand(
         IAuthenticationService authService,
         IGatewayService gatewayService,
@@ -39,9 +44,9 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         : CommandBase<UploadCommandArguments, UploadCommandOptions>
     {
         // Consts.
-        private ushort ChunkBatchMaxSize = 25000;
+        private const int ChunkBatchMaxSize = 25000;
         private const int UploadMaxRetry = 10;
-        private readonly TimeSpan UploadRetryTimeSpan = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan UploadRetryTimeSpan = TimeSpan.FromSeconds(5);
 
         // Methods.
         protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
@@ -56,7 +61,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                 throw new ArgumentException($"No chunks found in \"{dirPath}\"");
 
             // Authenticate user.
-            await authService.SignInAsync();
+            await authService.SignInAsync(cancellationToken);
             
             // Calculate required postage batch depth.
             using var postageBuckets = new PostageBuckets();
@@ -74,7 +79,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                 TimeSpan.FromDays(Options.NewPostageTtlDays.Value),
                 Options.NewPostageAutoPurchase.IsFound,
                 Options.UsePostageBatchId.IsFound ? Options.UsePostageBatchId.Value : (PostageBatchId?)null,
-                Options.NewPostageLabel.Value);
+                Options.NewPostageLabel.Value,
+                cancellationToken);
             
             IoService.WriteLine($"Start uploading {chunkFiles.Length} chunks...");
             
@@ -116,17 +122,17 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
 
                         totalUploaded += chunkBatchFiles.Length;
                     }
-                    IoService.WriteLine();
                 }
                 catch (Exception e) when (
-                    e is HttpRequestException
+                    (e is HttpRequestException
                         or InvalidOperationException
                         or WebSocketException
                         or OperationCanceledException
-                        or TimeoutException)
+                        or TimeoutException) &&
+                    !cancellationToken.IsCancellationRequested) //a canceled run doesn't retry
                 {
-                    IoService.WriteErrorLine($"Error uploading chunks");
-                    IoService.WriteLine(e.ToString());
+                    IoService.WriteErrorLine("Error uploading chunks");
+                    IoService.WriteException(e);
 
                     if (retry + 1 < UploadMaxRetry)
                     {
@@ -140,9 +146,15 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                 throw new InvalidOperationException(
                     $"Can't upload the chunks after {UploadMaxRetry} retries: {totalUploaded} of {chunkFiles.Length} uploaded");
             
-            IoService.WriteLine($"Uploaded {totalUploaded} chunks successfully.");
+            PrintProgressLine(
+                "Uploading chunks",
+                totalUploaded,
+                chunkFiles.Length,
+                uploadStartDateTime);
+            IoService.WriteSuccessLine($"Uploaded {totalUploaded} chunks successfully.");
         }
-        
+
+        // Helpers.
         private void PrintProgressLine(string message, long uploadedChunks, long totalChunks, DateTimeOffset startDateTime)
         {
             // Calculate ETA.
@@ -164,9 +176,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             if (eta is not null)
                 strBuilder.Append(CultureInfo.InvariantCulture, $" ETA: {eta:hh\\:mm\\:ss}");
 
-            strBuilder.Append('\r');
-
-            IoService.Write(strBuilder.ToString());
+            IoService.WriteProgress(strBuilder.ToString(), false);
         }
     }
 }

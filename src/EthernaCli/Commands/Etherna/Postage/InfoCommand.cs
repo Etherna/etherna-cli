@@ -63,7 +63,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
                 ? "Postage batch not found."
                 : JsonSerializer.Serialize(
                     postageBatchResponse.PostageBatch,
-                    SerializerOptions.GetTypeInfo(typeof(PostageBatch))));
+                    SerializerOptions.GetTypeInfo(typeof(PostageBatch))),
+                false);
             if (postageBatchResponse?.Error is not null)
                 IoService.WriteErrorLine(
                     $"Postage batch not read live, BlockNumber, Exists and Ttl are unknown: {postageBatchResponse.Error}");

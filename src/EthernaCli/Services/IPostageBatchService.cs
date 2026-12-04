@@ -14,6 +14,7 @@
 
 using Etherna.SwarmSdk.Models;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Services
@@ -23,13 +24,15 @@ namespace Etherna.Cli.Services
         Task<int> CalculatePostageBatchDepthAsync(
             string[] paths,
             ushort compactLevel,
-            RedundancyLevel redundancyLevel);
+            RedundancyLevel redundancyLevel,
+            CancellationToken cancellationToken = default);
         
         Task<PostageBatchId> GetUsablePostageBatchAsync(
             int minBatchDepth,
             TimeSpan minBatchTtl,
             bool autoPurchaseNewBatch,
             PostageBatchId? useBatchId,
-            string? newBatchLabel);
+            string? newBatchLabel,
+            CancellationToken cancellationToken = default);
     }
 }

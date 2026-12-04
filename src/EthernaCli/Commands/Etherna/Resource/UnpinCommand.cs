@@ -36,14 +36,14 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var resourceRef = Arguments.ResourceRef.Value;
 
             // Authenticate user.
-            await authService.SignInAsync();
+            await authService.SignInAsync(cancellationToken);
 
             // Unpin resource.
             IoService.WriteLine($"Unpinning resource {resourceRef}...");
             try
             {
                 await gatewayService.DeletePinAsync(resourceRef, cancellationToken: cancellationToken);
-                IoService.WriteLine("Resource unpinned");
+                IoService.WriteSuccessLine("Resource unpinned");
             }
             catch (SwarmSdkApiException e) when (e.StatusCode == 404)
             {

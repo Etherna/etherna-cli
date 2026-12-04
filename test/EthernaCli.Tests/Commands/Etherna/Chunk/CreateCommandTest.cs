@@ -67,7 +67,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([sourcePath, outputDirPath]);
+            await command.RunAsync([sourcePath, outputDirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             AssertCreatedChunks(outputDirPath);
@@ -82,7 +82,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([sourcePath, outputDirPath]);
+            await command.RunAsync([sourcePath, outputDirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             AssertCreatedChunks(outputDirPath);
@@ -97,7 +97,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([sourcePath, outputDirPath]);
+            await command.RunAsync([sourcePath, outputDirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.True(Directory.Exists(outputDirPath));
@@ -110,8 +110,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var sourcePath = await WriteSourceDirectoryAsync();
 
             // Action.
-            await BuildCommand().RunAsync([sourcePath, tempDirectory.GetPath("first-chunks")]);
-            await BuildCommand().RunAsync([sourcePath, tempDirectory.GetPath("second-chunks")]);
+            await BuildCommand().RunAsync([sourcePath, tempDirectory.GetPath("first-chunks")], TestContext.Current.CancellationToken);
+            await BuildCommand().RunAsync([sourcePath, tempDirectory.GetPath("second-chunks")], TestContext.Current.CancellationToken);
 
             // Assert.
             var references = writtenLines.Where(l => l!.StartsWith(RootReferencePrefix, StringComparison.Ordinal)).ToArray();
@@ -126,9 +126,9 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var sourcePath = await WriteSourceDirectoryAsync();
 
             // Action.
-            await BuildCommand().RunAsync([sourcePath, tempDirectory.GetPath("plain-chunks")]);
+            await BuildCommand().RunAsync([sourcePath, tempDirectory.GetPath("plain-chunks")], TestContext.Current.CancellationToken);
             await BuildCommand().RunAsync(
-                ["--index-filename", "home.html", sourcePath, tempDirectory.GetPath("indexed-chunks")]);
+                ["--index-filename", "home.html", sourcePath, tempDirectory.GetPath("indexed-chunks")], TestContext.Current.CancellationToken);
 
             // Assert.
             var references = writtenLines.Where(l => l!.StartsWith(RootReferencePrefix, StringComparison.Ordinal)).ToArray();
@@ -144,7 +144,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
 
             // Assert.
             await Assert.ThrowsAsync<FileNotFoundException>(
-                () => command.RunAsync([tempDirectory.GetPath("missing"), tempDirectory.GetPath("chunks")]));
+                () => command.RunAsync([tempDirectory.GetPath("missing"), tempDirectory.GetPath("chunks")], TestContext.Current.CancellationToken));
         }
 
         [Theory]
@@ -156,7 +156,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args));
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args, TestContext.Current.CancellationToken));
         }
 
         // Helpers.

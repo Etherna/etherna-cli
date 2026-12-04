@@ -17,8 +17,8 @@ using Etherna.Authentication.Native;
 using Etherna.CliHelper.Services;
 using Moq;
 using System;
-using System.ComponentModel;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -35,23 +35,46 @@ namespace Etherna.Cli.Services
         // Constructor and dispose.
         public AuthenticationServiceTest()
         {
-            ethernaOpenIdConnectClientMock.Setup(c => c.GetUsernameAsync()).ReturnsAsync("alice");
+            ethernaOpenIdConnectClientMock
+                .Setup(c => c.GetUsernameAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync("alice");
         }
 
         public void Dispose() => tempDirectory.Dispose();
 
         // Tests.
+        [Theory]
+        [InlineData(null)]
+        [InlineData("id.secret")]
+        public async Task SignInAsync_HandsTheCancellationTokenToTheSignIn(string? apiKey)
+        {
+            // Setup.
+            using var cancellation = new CancellationTokenSource();
+            var authenticationService = BuildAuthenticationService(apiKey);
+
+            // Action.
+            await authenticationService.SignInAsync(cancellation.Token);
+
+            // Assert.
+            if (apiKey is null)
+                ethernaSignInServiceMock.Verify(s => s.SignInAsync(cancellation.Token), Times.Once);
+            else
+                ethernaSignInServiceMock.Verify(s => s.SignInAsync(apiKey, cancellation.Token), Times.Once);
+            ethernaOpenIdConnectClientMock.Verify(c => c.GetUsernameAsync(cancellation.Token), Times.Once);
+        }
+
         [Fact]
         public async Task SignInAsync_ReportsAFailedAuthentication()
         {
             // Setup.
             ethernaSignInServiceMock
-                .Setup(s => s.SignInAsync())
+                .Setup(s => s.SignInAsync(It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new InvalidOperationException("login refused"));
             var authenticationService = BuildAuthenticationService(null);
 
             // Assert.
-            await Assert.ThrowsAsync<InvalidOperationException>(authenticationService.SignInAsync);
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => authenticationService.SignInAsync(TestContext.Current.CancellationToken));
             ioServiceMock.Verify(io => io.WriteErrorLine("Error during authentication."), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine(It.IsAny<string?>()), Times.Never);
         }
@@ -63,11 +86,11 @@ namespace Etherna.Cli.Services
             var authenticationService = BuildAuthenticationService("id.secret");
 
             // Action.
-            await authenticationService.SignInAsync();
+            await authenticationService.SignInAsync(TestContext.Current.CancellationToken);
 
             // Assert.
-            ethernaSignInServiceMock.Verify(s => s.SignInAsync("id.secret"), Times.Once);
-            ethernaSignInServiceMock.Verify(s => s.SignInAsync(), Times.Never);
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync("id.secret", It.IsAny<CancellationToken>()), Times.Once);
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Theory]
@@ -78,15 +101,15 @@ namespace Etherna.Cli.Services
         {
             // Setup.
             var apiKeyFilePath = tempDirectory.GetPath("key.txt");
-            await File.WriteAllTextAsync(apiKeyFilePath, fileContent);
+            await File.WriteAllTextAsync(apiKeyFilePath, fileContent, TestContext.Current.CancellationToken);
             var authenticationService = BuildAuthenticationService(null, apiKeyFilePath);
 
             // Action.
-            await authenticationService.SignInAsync();
+            await authenticationService.SignInAsync(TestContext.Current.CancellationToken);
 
             // Assert.
-            ethernaSignInServiceMock.Verify(s => s.SignInAsync("id.secret"), Times.Once);
-            ethernaSignInServiceMock.Verify(s => s.SignInAsync(), Times.Never);
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync("id.secret", It.IsAny<CancellationToken>()), Times.Once);
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -96,27 +119,11 @@ namespace Etherna.Cli.Services
             var authenticationService = BuildAuthenticationService(null);
 
             // Action.
-            await authenticationService.SignInAsync();
+            await authenticationService.SignInAsync(TestContext.Current.CancellationToken);
 
             // Assert.
-            ethernaSignInServiceMock.Verify(s => s.SignInAsync(), Times.Once);
-            ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<string>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task SignInAsync_SuggestsTheApiKeyWhenTheBrowserDoesNotOpen()
-        {
-            // Setup.
-            ethernaSignInServiceMock
-                .Setup(s => s.SignInAsync())
-                .ThrowsAsync(new Win32Exception("no browser"));
-            var authenticationService = BuildAuthenticationService(null);
-
-            // Assert.
-            await Assert.ThrowsAsync<Win32Exception>(authenticationService.SignInAsync);
-            ioServiceMock.Verify(
-                io => io.WriteErrorLine("Error opening browser on local system. Try to authenticate with API key."),
-                Times.Once);
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
+            ethernaSignInServiceMock.Verify(s => s.SignInAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Theory]
@@ -129,7 +136,8 @@ namespace Etherna.Cli.Services
             var authenticationService = BuildAuthenticationService(null, apiKeyFilePath);
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(authenticationService.SignInAsync);
+            var exception = await Assert.ThrowsAsync<ArgumentException>(
+                () => authenticationService.SignInAsync(TestContext.Current.CancellationToken));
             Assert.Equal($"Api key file \"{apiKeyFilePath}\" does not exist", exception.Message);
             ethernaSignInServiceMock.VerifyNoOtherCalls();
         }
@@ -141,7 +149,7 @@ namespace Etherna.Cli.Services
             var authenticationService = BuildAuthenticationService(null);
 
             // Action.
-            await authenticationService.SignInAsync();
+            await authenticationService.SignInAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(io => io.WriteLine("User alice authenticated"), Times.Once);

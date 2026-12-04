@@ -88,7 +88,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-t", "30", "-d", "20"]);
+            await command.RunAsync(["-t", "30", "-d", "20"], TestContext.Current.CancellationToken);
 
             // Assert.
             VerifyBoughtBatch(PostageBatch.CalculateAmount(chainPrice, TimeSpan.FromDays(30)), 20, null);
@@ -101,7 +101,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-a", "414720000", "-d", "20"]);
+            await command.RunAsync(["-a", "414720000", "-d", "20"], TestContext.Current.CancellationToken);
 
             // Assert.
             VerifyBoughtBatch(BzzValue.FromPlurString("414720000"), 20, null);
@@ -115,7 +115,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-a", "414720000", "-d", "20", "-l", "my-label"]);
+            await command.RunAsync(["-a", "414720000", "-d", "20", "-l", "my-label"], TestContext.Current.CancellationToken);
 
             // Assert.
             VerifyBoughtBatch(BzzValue.FromPlurString("414720000"), 20, "my-label");
@@ -128,7 +128,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-a", "414720000", "-d", "20"]);
+            await command.RunAsync(["-a", "414720000", "-d", "20"], TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(io => io.WriteLine($"Postage batch id: {BatchIdString}"), Times.Once);
@@ -141,7 +141,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-a", "414720000", "-d", "20"]);
+            await command.RunAsync(["-a", "414720000", "-d", "20"], TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(io => io.Write("Waiting for batch created... (it may take a while)"), Times.Once);
@@ -156,10 +156,10 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-a", "414720000", "-d", "20"]);
+            await command.RunAsync(["-a", "414720000", "-d", "20"], TestContext.Current.CancellationToken);
 
             // Assert.
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -170,8 +170,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
 
             // Assert.
             await Assert.ThrowsAsync<ArgumentException>(
-                () => command.RunAsync(["-a", "414720000", "-d", "20", "unexpected"]));
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+                () => command.RunAsync(["-a", "414720000", "-d", "20", "unexpected"], TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // Helpers.

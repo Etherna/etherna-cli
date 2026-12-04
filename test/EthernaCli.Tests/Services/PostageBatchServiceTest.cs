@@ -84,7 +84,7 @@ namespace Etherna.Cli.Services
             // Setup.
             var directoryPath = tempDirectory.GetPath("site");
             Directory.CreateDirectory(Path.Combine(directoryPath, "assets"));
-            await File.WriteAllTextAsync(Path.Combine(directoryPath, "index.html"), "<html></html>");
+            await File.WriteAllTextAsync(Path.Combine(directoryPath, "index.html"), "<html></html>", TestContext.Current.CancellationToken);
             await WriteSourceFileAsync(Path.Combine("site", "assets", "data.bin"), 10000);
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
@@ -92,7 +92,7 @@ namespace Etherna.Cli.Services
             var result = await postageBatchService.CalculatePostageBatchDepthAsync(
                 [directoryPath],
                 0,
-                RedundancyLevel.None);
+                RedundancyLevel.None, TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.Equal(PostageBatch.MinDepth, result);
@@ -114,7 +114,7 @@ namespace Etherna.Cli.Services
             var result = await postageBatchService.CalculatePostageBatchDepthAsync(
                 [firstFilePath, secondFilePath],
                 compactLevel,
-                redundancyLevel);
+                redundancyLevel, TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.Equal(PostageBatch.MinDepth, result);
@@ -131,7 +131,7 @@ namespace Etherna.Cli.Services
                 () => postageBatchService.CalculatePostageBatchDepthAsync(
                     [tempDirectory.GetPath("missing")],
                     0,
-                    RedundancyLevel.None));
+                    RedundancyLevel.None, TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -142,9 +142,9 @@ namespace Etherna.Cli.Services
 
             // Assert.
             await Assert.ThrowsAsync<ArgumentNullException>(
-                () => postageBatchService.CalculatePostageBatchDepthAsync(null!, 0, RedundancyLevel.None));
+                () => postageBatchService.CalculatePostageBatchDepthAsync(null!, 0, RedundancyLevel.None, TestContext.Current.CancellationToken));
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-                () => postageBatchService.CalculatePostageBatchDepthAsync([], 0, RedundancyLevel.None));
+                () => postageBatchService.CalculatePostageBatchDepthAsync([], 0, RedundancyLevel.None, TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -155,7 +155,7 @@ namespace Etherna.Cli.Services
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Action.
-            await postageBatchService.CalculatePostageBatchDepthAsync([filePath], 0, RedundancyLevel.None);
+            await postageBatchService.CalculatePostageBatchDepthAsync([filePath], 0, RedundancyLevel.None, TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(io => io.Write("Calculating required postage batch depth... "), Times.Once);
@@ -167,18 +167,18 @@ namespace Etherna.Cli.Services
         {
             // Setup.
             ioServiceMock
-                .SetupSequence(io => io.ReadKey())
+                .SetupSequence(io => io.ReadKey(It.IsAny<CancellationToken>()))
                 .Returns(new ConsoleKeyInfo('x', ConsoleKey.X, false, false, false))
                 .Returns(new ConsoleKeyInfo('y', ConsoleKey.Y, false, false, false));
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Action.
-            var result = await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, null, null);
+            var result = await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, null, null, TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.Equal(batchId, result);
             ioServiceMock.Verify(io => io.WriteLine("Invalid selection"), Times.Once);
-            ioServiceMock.Verify(io => io.ReadKey(), Times.Exactly(2));
+            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<CancellationToken>()), Times.Exactly(2));
         }
 
         [Theory]
@@ -188,7 +188,7 @@ namespace Etherna.Cli.Services
         {
             // Setup.
             ioServiceMock
-                .Setup(io => io.ReadKey())
+                .Setup(io => io.ReadKey(It.IsAny<CancellationToken>()))
                 .Returns(new ConsoleKeyInfo(keyChar, key, false, false, false));
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
@@ -198,7 +198,7 @@ namespace Etherna.Cli.Services
                 batchTtl,
                 false,
                 null,
-                "my-label");
+                "my-label", TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.Equal(batchId, result);
@@ -216,12 +216,12 @@ namespace Etherna.Cli.Services
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Action.
-            var result = await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, true, null, null);
+            var result = await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, true, null, null, TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.Equal(batchId, result);
             VerifyBoughtBatch(null, Times.Once());
-            ioServiceMock.Verify(io => io.ReadKey(), Times.Never);
+            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -229,14 +229,38 @@ namespace Etherna.Cli.Services
         {
             // Setup.
             ioServiceMock
-                .Setup(io => io.ReadKey())
+                .Setup(io => io.ReadKey(It.IsAny<CancellationToken>()))
                 .Returns(new ConsoleKeyInfo('n', ConsoleKey.N, false, false, false));
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Assert.
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, null, null));
+                () => postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, null, null, TestContext.Current.CancellationToken));
             VerifyBoughtBatch(null, Times.Never());
+        }
+
+        [Fact]
+        public async Task GetUsablePostageBatchAsync_HandsTheCancellationTokenToTheConfirmation()
+        {
+            // Setup.
+            using var cancellation = new CancellationTokenSource();
+            ioServiceMock
+                .Setup(io => io.ReadKey(cancellation.Token))
+                .Returns(new ConsoleKeyInfo('y', ConsoleKey.Y, false, false, false));
+            var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
+
+            // Action.
+            await postageBatchService.GetUsablePostageBatchAsync(
+                BatchDepth,
+                batchTtl,
+                false,
+                null,
+                null,
+                cancellation.Token);
+
+            // Assert.
+            ioServiceMock.Verify(io => io.ReadKey(cancellation.Token), Times.Once);
+            gatewayServiceMock.Verify(g => g.GetChainStateAsync(cancellation.Token), Times.Once);
         }
 
         [Fact]
@@ -247,7 +271,7 @@ namespace Etherna.Cli.Services
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Action.
-            await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, true, null, null);
+            await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, true, null, null, TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(
@@ -264,7 +288,7 @@ namespace Etherna.Cli.Services
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Action.
-            await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, true, null, null);
+            await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, true, null, null, TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(io => io.Write("Waiting for batch created... (it may take a while)"), Times.Once);
@@ -280,11 +304,11 @@ namespace Etherna.Cli.Services
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Assert.
-            await Assert.ThrowsAsync<InvalidOperationException>(
-                () => postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, batchId, null));
-            ioServiceMock.Verify(
-                io => io.WriteErrorLine(It.Is<string>(e => e.Contains("owner node unreachable"))),
-                Times.Once);
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, batchId, null, TestContext.Current.CancellationToken));
+            Assert.Equal(
+                $"Unable to read postage batch \"{BatchIdString}\": owner node unreachable",
+                exception.Message);
         }
 
         [Fact]
@@ -295,11 +319,9 @@ namespace Etherna.Cli.Services
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Assert.
-            await Assert.ThrowsAsync<InvalidOperationException>(
-                () => postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, batchId, null));
-            ioServiceMock.Verify(
-                io => io.WriteErrorLine($"Postage batch \"{BatchIdString}\" is not usable."),
-                Times.Once);
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, batchId, null, TestContext.Current.CancellationToken));
+            Assert.Equal($"Postage batch \"{BatchIdString}\" is not usable.", exception.Message);
         }
 
         [Theory]
@@ -316,7 +338,7 @@ namespace Etherna.Cli.Services
 
             // Assert.
             var exception = await Assert.ThrowsAnyAsync<SwarmSdkApiException>(
-                () => postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, batchId, null));
+                () => postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, batchId, null, TestContext.Current.CancellationToken));
             Assert.Equal(404, exception.StatusCode);
             ioServiceMock.Verify(
                 io => io.WriteErrorLine($"Unable to find postage batch \"{BatchIdString}\"."),
@@ -336,12 +358,12 @@ namespace Etherna.Cli.Services
                 batchTtl,
                 false,
                 batchId,
-                null);
+                null, TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.Equal(batchId, result);
             VerifyBoughtBatch(null, Times.Never());
-            ioServiceMock.Verify(io => io.ReadKey(), Times.Never);
+            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -352,7 +374,7 @@ namespace Etherna.Cli.Services
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Action.
-            await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, batchId, null);
+            await postageBatchService.GetUsablePostageBatchAsync(BatchDepth, batchTtl, false, batchId, null, TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(

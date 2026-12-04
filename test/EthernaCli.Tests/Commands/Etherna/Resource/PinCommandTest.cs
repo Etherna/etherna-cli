@@ -81,10 +81,10 @@ namespace Etherna.Cli.Commands.Etherna.Resource
                 swarmClient);
 
             // Action.
-            await command.RunAsync([ReferenceString]);
+            await command.RunAsync([ReferenceString], TestContext.Current.CancellationToken);
 
             // Assert.
-            ioServiceMock.Verify(io => io.WriteLine("Resource pinned"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Resource pinned"), Times.Once);
         }
 
         [Fact]
@@ -94,7 +94,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([ReferenceString]);
+            await command.RunAsync([ReferenceString], TestContext.Current.CancellationToken);
 
             // Assert.
             gatewayServiceMock.Verify(
@@ -102,7 +102,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
                 Times.Once);
             gatewayServiceMock.VerifyNoOtherCalls();
             ioServiceMock.Verify(io => io.WriteLine($"Pinning resource {ReferenceString}..."), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resource pinned"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Resource pinned"), Times.Once);
         }
 
         [Fact]
@@ -112,10 +112,10 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([ReferenceString]);
+            await command.RunAsync([ReferenceString], TestContext.Current.CancellationToken);
 
             // Assert.
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Theory]
@@ -132,11 +132,11 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // Assert.
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => command.RunAsync([ReferenceString]));
+                () => command.RunAsync([ReferenceString], TestContext.Current.CancellationToken));
             Assert.Equal(
                 $"Can't pin resource {ReferenceString}: the gateway doesn't find it",
                 exception.Message);
-            ioServiceMock.Verify(io => io.WriteLine("Resource pinned"), Times.Never);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Resource pinned"), Times.Never);
         }
 
         [Fact]
@@ -152,9 +152,9 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<HttpRequestException>(() => command.RunAsync([ReferenceString]));
+            var exception = await Assert.ThrowsAsync<HttpRequestException>(() => command.RunAsync([ReferenceString], TestContext.Current.CancellationToken));
             Assert.Equal("gateway unavailable", exception.Message);
-            ioServiceMock.Verify(io => io.WriteLine("Resource pinned"), Times.Never);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Resource pinned"), Times.Never);
         }
 
         [Fact]
@@ -164,9 +164,9 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"]));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"], TestContext.Current.CancellationToken));
             Assert.Equal("pin: 'not-a-reference' is not a valid swarmreference for RESOURCE_REF.", exception.Message);
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -176,8 +176,8 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([ReferenceString, ReferenceString]));
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([ReferenceString, ReferenceString], TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // Helpers.

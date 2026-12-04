@@ -73,12 +73,12 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([]);
+            await command.RunAsync([], TestContext.Current.CancellationToken);
 
             // Assert.
-            ioServiceMock.Verify(io => io.WriteLine("Pinned resources: 2"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Pinned resources: 2", false), Times.Once);
             ioServiceMock.Verify(
-                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("funded traffic"))),
+                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("funded traffic")), false),
                 Times.Never);
             ethernaGatewayClientMock.Verify(
                 c => c.GetDownloadFundedResourcesByUserAsync(It.IsAny<CancellationToken>()),
@@ -92,16 +92,16 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([]);
+            await command.RunAsync([], TestContext.Current.CancellationToken);
 
             // Assert.
             //a command without args is executed, it doesn't print its help
             ioServiceMock.Verify(io => io.Write(It.Is<string?>(o => o != null && o.Contains("Usage:"))), Times.Never);
-            ioServiceMock.Verify(io => io.WriteLine("Pinned resources: 2"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine($"  {FirstPinnedReference}"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine($"  {SecondPinnedReference}"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resources with funded traffic: 1"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine($"  {TrafficFundedHash}"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Pinned resources: 2", false), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"  {FirstPinnedReference}", false), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"  {SecondPinnedReference}", false), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Resources with funded traffic: 1", false), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"  {TrafficFundedHash}", false), Times.Once);
         }
 
         [Fact]
@@ -111,10 +111,10 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([]);
+            await command.RunAsync([], TestContext.Current.CancellationToken);
 
             // Assert.
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -124,8 +124,8 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["unexpected"]));
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["unexpected"], TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // Helpers.

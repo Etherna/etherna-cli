@@ -23,6 +23,7 @@ using Etherna.SwarmSdk.Services;
 using Etherna.SwarmSdk.Stores;
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Services
@@ -37,7 +38,8 @@ namespace Etherna.Cli.Services
         public async Task<int> CalculatePostageBatchDepthAsync(
             string[] paths,
             ushort compactLevel,
-            RedundancyLevel redundancyLevel)
+            RedundancyLevel redundancyLevel,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(paths);
             if (paths.Length == 0)
@@ -65,7 +67,8 @@ namespace Etherna.Cli.Services
                         new Hasher(),
                         compactLevel: compactLevel,
                         redundancyLevel: redundancyLevel,
-                        postageStamper: postageStamper);
+                        postageStamper: postageStamper,
+                        cancellationToken: cancellationToken);
                 }
                 else if (Directory.Exists(path)) //is a directory
                 {
@@ -74,7 +77,8 @@ namespace Etherna.Cli.Services
                         new Hasher(),
                         compactLevel: compactLevel,
                         redundancyLevel: redundancyLevel,
-                        postageStamper: postageStamper);
+                        postageStamper: postageStamper,
+                        cancellationToken: cancellationToken);
                 }
                 else //invalid path
                     throw new InvalidOperationException($"Path {path} is not valid");
@@ -90,12 +94,13 @@ namespace Etherna.Cli.Services
             TimeSpan minBatchTtl,
             bool autoPurchaseNewBatch,
             PostageBatchId? useBatchId,
-            string? newBatchLabel)
+            string? newBatchLabel,
+            CancellationToken cancellationToken = default)
         {
             if (useBatchId is null)
             {
                 //create a new postage batch
-                var chainState = await gatewayService.GetChainStateAsync();
+                var chainState = await gatewayService.GetChainStateAsync(cancellationToken);
                 var amount = PostageBatch.CalculateAmount(chainState.CurrentPrice, minBatchTtl);
                 var bzzPrice = PostageBatch.CalculatePrice(amount, minBatchDepth);
 
@@ -104,11 +109,11 @@ namespace Etherna.Cli.Services
                 if (!autoPurchaseNewBatch)
                 {
                     var validSelection = false;
-                    while (validSelection == false)
+                    while (!validSelection)
                     {
-                        ioService.WriteLine($"Confirm the batch purchase? Y to confirm, N to deny [Y|n]");
+                        ioService.WriteLine("Confirm the batch purchase? Y to confirm, N to deny [Y|n]");
 
-                        switch (ioService.ReadKey())
+                        switch (ioService.ReadKey(cancellationToken))
                         {
                             case { Key: ConsoleKey.Y }:
                             case { Key: ConsoleKey.Enter }:
@@ -131,7 +136,8 @@ namespace Etherna.Cli.Services
                     onWaitingBatchCreation: () => ioService.Write("Waiting for batch created... (it may take a while)"),
                     onBatchCreated: _ => ioService.WriteLine(". Done"),
                     onWaitingBatchUsable: () => ioService.Write("Waiting for batch being usable... (it may take a while)"),
-                    onBatchUsable: () => ioService.WriteLine(". Done"));
+                    onBatchUsable: () => ioService.WriteLine(". Done"),
+                    cancellationToken: cancellationToken);
 
                 ioService.WriteLine($"Created postage batch: {batchId}");
 
@@ -143,7 +149,7 @@ namespace Etherna.Cli.Services
                 PostageBatchResponse postageBatchResponse;
                 try
                 {
-                    postageBatchResponse = await gatewayService.GetPostageBatchAsync(useBatchId.Value);
+                    postageBatchResponse = await gatewayService.GetPostageBatchAsync(useBatchId.Value, cancellationToken: cancellationToken);
                 }
                 catch (SwarmSdkApiException e) when (e.StatusCode == 404)
                 {
@@ -153,19 +159,13 @@ namespace Etherna.Cli.Services
                 
                 //verify if it has been read live
                 if (postageBatchResponse.Error is not null)
-                {
-                    ioService.WriteErrorLine(
+                    throw new InvalidOperationException(
                         $"Unable to read postage batch \"{useBatchId}\": {postageBatchResponse.Error}");
-                    throw new InvalidOperationException();
-                }
                 var postageBatch = postageBatchResponse.PostageBatch;
                 
                 //verify if it is usable
                 if (!postageBatch.IsUsable)
-                {
-                    ioService.WriteErrorLine($"Postage batch \"{useBatchId}\" is not usable.");
-                    throw new InvalidOperationException();
-                }
+                    throw new InvalidOperationException($"Postage batch \"{useBatchId}\" is not usable.");
                 
                 ioService.WriteLine("Attention! Provided postage batch will be used without requirements checks!");
                 //See: https://etherna.atlassian.net/browse/ESG-269

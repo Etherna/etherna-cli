@@ -42,22 +42,22 @@ namespace Etherna.Cli.Commands.Etherna.Resource
                 throw new ArgumentException("List resources doesn't receive arguments");
 
             // Authenticate user.
-            await authService.SignInAsync();
+            await authService.SignInAsync(cancellationToken);
 
             // List pinned resources.
             var pinnedResources = await gatewayService.GetAllPinsAsync(cancellationToken: cancellationToken);
-            IoService.WriteLine($"Pinned resources: {pinnedResources.Length}");
+            IoService.WriteLine($"Pinned resources: {pinnedResources.Length}", false);
             foreach (var reference in pinnedResources)
-                IoService.WriteLine($"  {reference}");
+                IoService.WriteLine($"  {reference}", false);
 
             // List resources with funded traffic. Only the Etherna Gateway keeps them, a Bee node doesn't.
             if (swarmClient.ApiCompatibility == SwarmClients.Bee)
                 return;
 
             var trafficFundedResources = (await ethernaGatewayClient.GetDownloadFundedResourcesByUserAsync(cancellationToken)).ToArray();
-            IoService.WriteLine($"Resources with funded traffic: {trafficFundedResources.Length}");
+            IoService.WriteLine($"Resources with funded traffic: {trafficFundedResources.Length}", false);
             foreach (var hash in trafficFundedResources)
-                IoService.WriteLine($"  {hash}");
+                IoService.WriteLine($"  {hash}", false);
         }
     }
 }

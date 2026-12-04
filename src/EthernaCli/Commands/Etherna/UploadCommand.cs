@@ -23,7 +23,11 @@ using System.Threading.Tasks;
 
 namespace Etherna.Cli.Commands.Etherna
 {
-    [CommandDescription("Upload files and directories to Swarm")]
+    [CommandDescription("Upload files and directories to Swarm", Details = """
+        Without --postage, a new postage batch is bought: deep enough for the sources, and lasting
+        the --ttl days at the current price. Its depth and its price in BZZ are shown first, and
+        the purchase waits for a confirmation, unless --auto-purchase is given.
+        """)]
     internal sealed class UploadCommand(
         IAuthenticationService authService,
         IFileService fileService,
@@ -34,7 +38,7 @@ namespace Etherna.Cli.Commands.Etherna
     {
         // Consts.
         private const int UploadMaxRetry = 10;
-        private readonly TimeSpan UploadRetryTimeSpan = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan UploadRetryTimeSpan = TimeSpan.FromSeconds(5);
 
         // Methods.
         protected override async Task ExecuteAsync(string[] commandArgs, CancellationToken cancellationToken)
@@ -44,13 +48,14 @@ namespace Etherna.Cli.Commands.Etherna
             string[] paths = [.. Arguments.Sources.Values];
 
             // Authenticate user.
-            await authService.SignInAsync();
+            await authService.SignInAsync(cancellationToken);
             
             // Search files and calculate required postage batch depth.
             var batchDepth = await postageBatchService.CalculatePostageBatchDepthAsync(
                 paths,
                 Options.CompactLevel.Value,
-                Options.RedundancyLevel.Value);
+                Options.RedundancyLevel.Value,
+                cancellationToken);
             
             // Identify postage batch to use.
             var postageBatchId = await postageBatchService.GetUsablePostageBatchAsync(
@@ -58,7 +63,8 @@ namespace Etherna.Cli.Commands.Etherna
                 TimeSpan.FromDays(Options.NewPostageTtlDays.Value),
                 Options.NewPostageAutoPurchase.IsFound,
                 Options.UsePostageBatchId.IsFound ? Options.UsePostageBatchId.Value : (PostageBatchId?)null,
-                Options.NewPostageLabel.Value);
+                Options.NewPostageLabel.Value,
+                cancellationToken);
 
             // Upload file.
             foreach (var path in paths)
@@ -71,7 +77,7 @@ namespace Etherna.Cli.Commands.Etherna
                 {
                     try
                     {
-                        if(File.Exists(path)) //is a file
+                        if (File.Exists(path)) //is a file
                         {
                             await using var fileStream = File.OpenRead(path);
                             var mimeType = fileService.GetMimeType(path);
@@ -104,10 +110,10 @@ namespace Etherna.Cli.Commands.Etherna
                         uploadSucceeded = true;
                     }
 #pragma warning disable CA1031
-                    catch (Exception e)
+                    catch (Exception e) when (!cancellationToken.IsCancellationRequested) //a canceled run doesn't retry
                     {
                         IoService.WriteErrorLine($"Error uploading {path}");
-                        IoService.WriteLine(e.ToString());
+                        IoService.WriteException(e);
                         
                         if (i + 1 < UploadMaxRetry)
                         {
@@ -123,20 +129,16 @@ namespace Etherna.Cli.Commands.Etherna
 
                 if (Options.OfferDownload.IsFound)
                 {
-#pragma warning disable CA1031
                     try
                     {
                         await gatewayService.FundResourceDownloadAsync(reference.Hash, cancellationToken: cancellationToken);
-                        IoService.WriteLine($"Resource traffic funded");
                     }
-                    catch (Exception e)
+                    catch (Exception e) when (!cancellationToken.IsCancellationRequested)
                     {
-                        IoService.WriteErrorLine($"Error funding resource traffic");
-                        IoService.WriteLine(e.ToString());
-
-                        throw new InvalidOperationException($"Can't fund the traffic of \"{path}\"");
+                        throw new InvalidOperationException($"Can't fund the traffic of \"{path}\"", e);
                     }
-#pragma warning restore CA1031
+
+                    IoService.WriteSuccessLine("Resource traffic funded");
                 }
             }
         }

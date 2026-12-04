@@ -37,16 +37,18 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var resourceRef = Arguments.ResourceRef.Value;
 
             // Authenticate user.
-            await authService.SignInAsync();
+            await authService.SignInAsync(cancellationToken);
 
             // Defund resource traffic.
             IoService.WriteLine($"Defunding traffic of resource {resourceRef}...");
 
             //false when there is nothing to remove: the user is not funding the traffic of the resource.
             //Also in dry mode, where nothing is asked to the gateway
-            IoService.WriteLine(await gatewayService.DefundResourceDownloadAsync(resourceRef, cancellationToken: cancellationToken) || swarmClient.IsDryMode
-                ? "Resource traffic defunded"
-                : "Resource traffic was not funded by the user");
+            if (await gatewayService.DefundResourceDownloadAsync(resourceRef, cancellationToken: cancellationToken) ||
+                swarmClient.IsDryMode)
+                IoService.WriteSuccessLine("Resource traffic defunded");
+            else
+                IoService.WriteLine("Resource traffic was not funded by the user");
         }
     }
 }

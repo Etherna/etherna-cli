@@ -35,12 +35,12 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var resourceRef = Arguments.ResourceRef.Value;
 
             // Authenticate user.
-            await authService.SignInAsync();
+            await authService.SignInAsync(cancellationToken);
 
             // Fund resource traffic.
             IoService.WriteLine($"Funding traffic of resource {resourceRef}...");
             await gatewayService.FundResourceDownloadAsync(resourceRef, cancellationToken: cancellationToken);
-            IoService.WriteLine("Resource traffic funded");
+            IoService.WriteSuccessLine("Resource traffic funded");
         }
     }
 }
