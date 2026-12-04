@@ -15,6 +15,7 @@
 using Etherna.Authentication;
 using Etherna.Authentication.Native;
 using Etherna.CliHelper.Services;
+using Etherna.Cli.Exceptions;
 using System;
 using System.IO;
 using System.Threading;
@@ -77,10 +78,18 @@ namespace Etherna.Cli.Services
                 else //"password" grant flow
                     await ethernaSignInService.SignInAsync(apiKey, cancellationToken);
             }
-            catch (InvalidOperationException) //also when the browser can't be opened: the message advises the api key
+            catch (InvalidOperationException e)
             {
-                ioService.WriteErrorLine("Error during authentication.");
-                throw;
+                //the message of the library is meant for the user, and advises the api key when no browser can be
+                //opened: the program says how to give it
+                throw new SignInException(
+                    apiKey is null
+                        ? $"""
+                           {e.Message}
+                           Without a browser, sign in with --api-key or --api-key-file, and keep the session with 'etherna login'.
+                           """
+                        : e.Message,
+                    e);
             }
         }
     }
