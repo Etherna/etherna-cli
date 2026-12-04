@@ -14,6 +14,7 @@
 
 using Etherna.Authentication.Native;
 using Etherna.Authentication.Native.CodeFlow;
+using Etherna.Cli.Exceptions;
 using Etherna.Cli.Services;
 using Etherna.CliHelper.Services;
 using Etherna.SwarmSdk;
@@ -438,6 +439,28 @@ namespace Etherna.Cli
             ioServiceMock.Verify(io => io.WriteErrorLine(It.Is<string>(v => v.StartsWith("System.IO.FileNotFoundException: Source path does not exist", StringComparison.Ordinal)), false), Times.Once);
             Assert.Equal("", output.ToString());
             Assert.Equal("", error.ToString());
+        }
+
+        [Fact]
+        public void WriteRunError_ReportsAFailedSignInByItsMessage()
+        {
+            // Setup.
+            const string message = """
+                Error during authentication: Failed to open the system browser: the browser opener exited with code 3.
+                Without a browser, sign in with --api-key or --api-key-file.
+                """;
+            var ioServiceMock = new Mock<IIoService>();
+
+            // Action.
+            Program.WriteRunError(
+                ioServiceMock.Object,
+                new SignInException(message, new InvalidOperationException("Error during authentication")),
+                false);
+
+            // Assert.
+            //without the stack trace
+            ioServiceMock.Verify(io => io.WriteErrorLine(message, false), Times.Once);
+            ioServiceMock.VerifyNoOtherCalls();
         }
 
         [Theory]

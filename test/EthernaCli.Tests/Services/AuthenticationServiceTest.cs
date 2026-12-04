@@ -15,6 +15,7 @@
 using Etherna.Authentication;
 using Etherna.Authentication.Native;
 using Etherna.CliHelper.Services;
+using Etherna.Cli.Exceptions;
 using Moq;
 using System;
 using System.IO;
@@ -91,20 +92,33 @@ namespace Etherna.Cli.Services
             ethernaOpenIdConnectClientMock.Verify(c => c.GetUsernameAsync(cancellation.Token), Times.Once);
         }
 
-        [Fact]
-        public async Task SignInAsync_ReportsAFailedAuthentication()
+        [Theory]
+        [InlineData(null)]
+        [InlineData("id.secret")]
+        public async Task SignInAsync_ReportsAFailedSignInByItsMessage(string? apiKey)
         {
             // Setup.
+            var signInFailure = new InvalidOperationException(
+                "Error during authentication: Failed to open the system browser: the browser opener exited with code 3. If a browser is not available in this environment, sign in with an API key instead.");
             ethernaSignInServiceMock
                 .Setup(s => s.SignInAsync(It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new InvalidOperationException("login refused"));
-            var authenticationService = BuildAuthenticationService(null);
+                .ThrowsAsync(signInFailure);
+            ethernaSignInServiceMock
+                .Setup(s => s.SignInAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(signInFailure);
+            var authenticationService = BuildAuthenticationService(apiKey);
 
             // Assert.
-            await Assert.ThrowsAsync<InvalidOperationException>(
+            //without a browser the program says how to give the api key, which a user who gave it knows
+            var exception = await Assert.ThrowsAsync<SignInException>(
                 () => authenticationService.SignInAsync(TestContext.Current.CancellationToken));
-            ioServiceMock.Verify(io => io.WriteErrorLine("Error during authentication."), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine(It.IsAny<string?>()), Times.Never);
+            Assert.Equal(
+                apiKey is null
+                    ? $"{signInFailure.Message}\nWithout a browser, sign in with --api-key or --api-key-file, and keep the session with 'etherna login'."
+                    : signInFailure.Message,
+                exception.Message);
+            Assert.Same(signInFailure, exception.InnerException);
+            ioServiceMock.VerifyNoOtherCalls();
         }
 
         [Fact]

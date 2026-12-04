@@ -18,6 +18,7 @@ using Etherna.CliHelper;
 using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Commands;
+using Etherna.Cli.Exceptions;
 using Etherna.Cli.Extensions;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users;
@@ -181,8 +182,9 @@ namespace Etherna.Cli
         }
 
         /// <summary>
-        /// Write the error ending the run, unstamped: the message alone of a mistake in the args, of a canceled run
-        /// and of a session over, which are meant for the user, and any other error in full, with its stack trace
+        /// Write the error ending the run, unstamped: the message alone of a mistake in the args, of a failed sign in,
+        /// of a canceled run and of a session over, which are meant for the user, and any other error in full, with
+        /// its stack trace
         /// </summary>
         /// <param name="ioService">The io service of the run</param>
         /// <param name="exception">The error ending the run</param>
@@ -194,8 +196,8 @@ namespace Etherna.Cli
 
             var error = exception switch
             {
-                //a mistake in the args: its message is meant for the user
-                ArgumentException => exception.Message,
+                //a mistake in the args, and a failed sign in: their message is meant for the user
+                ArgumentException or SignInException => exception.Message,
                 OperationCanceledException when isRunCanceled => "Canceled",
                 //a saved session whose refresh is refused is deleted: the next command signs in again
                 _ when exception.FindSessionEnded() is not null =>
