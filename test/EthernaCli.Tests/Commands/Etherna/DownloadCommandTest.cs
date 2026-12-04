@@ -64,6 +64,34 @@ namespace Etherna.Cli.Commands.Etherna
         }
 
         [Fact]
+        public async Task RunAsync_DeletesTheFileOfACanceledDownload()
+        {
+            // Setup.
+            //the run is canceled once the file is created, before its content is saved
+            using var cancellation = new CancellationTokenSource();
+            gatewayServiceMock
+                .Setup(g => g.GetFileAsync(
+                    It.IsAny<SwarmAddress>(),
+                    It.IsAny<RedundancyLevel?>(),
+                    It.IsAny<RedundancyStrategy?>(),
+                    It.IsAny<bool?>(),
+                    It.IsAny<CancellationToken>()))
+                .ReturnsAsync(() =>
+                {
+                    cancellation.Cancel();
+                    return new FileResponse(
+                        new SwarmResponseHeaders(new Dictionary<string, IEnumerable<string>>()),
+                        new MemoryStream(Encoding.UTF8.GetBytes(Content)));
+                });
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => command.RunAsync(["-o", outputDirPath, Reference], cancellation.Token));
+            Assert.Empty(Directory.GetFiles(outputDirPath));
+        }
+
+        [Fact]
         public async Task RunAsync_DeletesTheFileSavedInPartWhenTheDownloadFails()
         {
             // Setup.
