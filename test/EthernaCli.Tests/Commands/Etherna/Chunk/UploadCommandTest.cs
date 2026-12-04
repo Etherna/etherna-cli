@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.Authentication.Native;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
@@ -241,6 +242,32 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             // Assert.
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
                 () => command.RunAsync([tempDirectory.DirPath], cancellation.Token));
+            gatewayServiceMock.Verify(
+                g => g.ChunksBulkUploadAsync(
+                    It.IsAny<SwarmChunk[]>(),
+                    It.IsAny<PostageBatchId>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+            Assert.Empty(timeProvider.Delays);
+            ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task RunAsync_RetriesNoUploadWhenTheSessionIsOver()
+        {
+            // Setup.
+            WriteChunkFiles("abcd01");
+            gatewayServiceMock
+                .Setup(g => g.ChunksBulkUploadAsync(
+                    It.IsAny<SwarmChunk[]>(),
+                    It.IsAny<PostageBatchId>(),
+                    It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new EthernaSessionEndedException("The session is over, sign in again: invalid_grant"));
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAsync<EthernaSessionEndedException>(
+                () => command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken));
             gatewayServiceMock.Verify(
                 g => g.ChunksBulkUploadAsync(
                     It.IsAny<SwarmChunk[]>(),

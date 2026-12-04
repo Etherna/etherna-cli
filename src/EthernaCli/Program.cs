@@ -12,17 +12,20 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.Authentication.Native;
 using Etherna.Authentication.Native.CodeFlow;
 using Etherna.CliHelper;
 using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Commands;
+using Etherna.Cli.Extensions;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users;
 using Etherna.SwarmSdk;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -68,6 +71,8 @@ namespace Etherna.Cli
                         .AddCommand<Commands.Etherna.Chunk.CreateCommand>()
                         .AddCommand<Commands.Etherna.Chunk.UploadCommand>())
                     .AddCommand<Commands.Etherna.DownloadCommand>()
+                    .AddCommand<Commands.Etherna.LoginCommand>()
+                    .AddCommand<Commands.Etherna.LogoutCommand>()
                     .AddCommand<Commands.Etherna.PostageCommand>(subCommands => subCommands
                         .AddCommand<Commands.Etherna.Postage.CreateCommand>()
                         .AddCommand<Commands.Etherna.Postage.InfoCommand>())
@@ -115,6 +120,9 @@ namespace Etherna.Cli
 #endif
                 );
 
+            // Keep the session of the login in a file of the user, for the next commands.
+            services.Configure<EthernaSignInServiceOptions>(options => options.SessionFilePath = BuildSessionFilePath());
+
             // Show the url of the browser sign in, to open it by hand when no browser shows it.
             services.AddOptions<EthernaCodeSignInServiceOptions>()
                 .Configure<IIoService>((options, ioService) => options.SignInUrlCallback = url => ioService.WriteLine(
@@ -160,20 +168,9 @@ namespace Etherna.Cli
                 await serviceProvider.GetRequiredService<ICommandManager>().ExecuteAsync(commandLine, cancellation.Token);
                 return SuccessExitCode;
             }
-            catch (ArgumentException e)
-            {
-                //a mistake in the args: its message is meant for the user
-                ioService.WriteErrorLine(e.Message, false);
-                return FailureExitCode;
-            }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-            {
-                ioService.WriteErrorLine("Canceled", false);
-                return FailureExitCode;
-            }
             catch (Exception e)
             {
-                ioService.WriteErrorLine(e.ToString(), false);
+                WriteRunError(ioService, e, cancellation.IsCancellationRequested);
                 return FailureExitCode;
             }
             finally
@@ -183,7 +180,55 @@ namespace Etherna.Cli
 #pragma warning restore CA1031
         }
 
+        /// <summary>
+        /// Write the error ending the run, unstamped: the message alone of a mistake in the args, of a canceled run
+        /// and of a session over, which are meant for the user, and any other error in full, with its stack trace
+        /// </summary>
+        /// <param name="ioService">The io service of the run</param>
+        /// <param name="exception">The error ending the run</param>
+        /// <param name="isRunCanceled">Whether the run was canceled</param>
+        internal static void WriteRunError(IIoService ioService, Exception exception, bool isRunCanceled)
+        {
+            ArgumentNullException.ThrowIfNull(ioService);
+            ArgumentNullException.ThrowIfNull(exception);
+
+            var error = exception switch
+            {
+                //a mistake in the args: its message is meant for the user
+                ArgumentException => exception.Message,
+                OperationCanceledException when isRunCanceled => "Canceled",
+                //a saved session whose refresh is refused is deleted: the next command signs in again
+                _ when exception.FindSessionEnded() is not null =>
+                    "The session is over: sign in again, with 'etherna login' to keep the new session",
+                _ => exception.ToString()
+            };
+            ioService.WriteErrorLine(error, false);
+        }
+
         // Helpers.
+        /// <summary>
+        /// Build the path of the file keeping the session of the login, in the configuration directory of the user
+        /// </summary>
+        /// <returns>The path, or null when the user has no configuration directory</returns>
+        private static string? BuildSessionFilePath()
+        {
+            //a directory not created yet is created with the session
+            var configDirectoryPath = Environment.GetFolderPath(
+                Environment.SpecialFolder.ApplicationData,
+                Environment.SpecialFolderOption.DoNotVerify);
+            //the session of the local dev services is kept apart from the one of the production services
+            return configDirectoryPath.Length == 0
+                ? null
+                : Path.Combine(
+                    configDirectoryPath,
+                    "etherna-cli",
+#if DEVENV
+                    "session-devenv.json");
+#else
+                    "session.json");
+#endif
+        }
+
         /// <summary>
         /// Cancel the run at the first request to stop it, by the cancel key or by a signal, and leave a second one
         /// to end the process

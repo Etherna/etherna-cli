@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.Authentication.Native;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
@@ -288,6 +289,23 @@ namespace Etherna.Cli.Commands.Etherna
             // Assert.
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
                 () => command.RunAsync([filePath], cancellation.Token));
+            VerifyUploadedFile(Times.Once());
+            Assert.Empty(timeProvider.Delays);
+            ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task RunAsync_RetriesNoUploadWhenTheSessionIsOver()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            SetupUploadFile().ThrowsAsync(
+                new EthernaSessionEndedException("The session is over, sign in again: invalid_grant"));
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAsync<EthernaSessionEndedException>(
+                () => command.RunAsync([filePath], TestContext.Current.CancellationToken));
             VerifyUploadedFile(Times.Once());
             Assert.Empty(timeProvider.Delays);
             ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);

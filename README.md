@@ -18,6 +18,8 @@ Usage:  etherna [OPTIONS] COMMAND
 Commands:
   chunk       Manage swarm chunks
   download    Download a resource from Swarm
+  login       Log in, keeping the session for the next commands
+  logout      Log out, ending the session kept by login
   postage     Manage postage batches
   resource    Manage Swarm resources
   upload      Upload files and directories to Swarm
