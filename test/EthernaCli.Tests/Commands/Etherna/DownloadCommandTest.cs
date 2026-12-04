@@ -81,7 +81,7 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Assert.
             var exception = await Assert.ThrowsAsync<IOException>(
-                () => command.RunAsync(["-o", outputDirPath, Reference]));
+                () => command.RunAsync(["-o", outputDirPath, Reference], TestContext.Current.CancellationToken));
             Assert.Equal("The response ended prematurely", exception.Message);
             Assert.Empty(Directory.GetFiles(outputDirPath));
         }
@@ -91,14 +91,14 @@ namespace Etherna.Cli.Commands.Etherna
         {
             // Setup.
             var existingFilePath = Path.Combine(outputDirPath, "hello.txt");
-            await File.WriteAllTextAsync(existingFilePath, "already here");
+            await File.WriteAllTextAsync(existingFilePath, "already here", TestContext.Current.CancellationToken);
             var command = BuildCommand();
 
             // Assert.
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => command.RunAsync(["-o", outputDirPath, Reference]));
+                () => command.RunAsync(["-o", outputDirPath, Reference], TestContext.Current.CancellationToken));
             Assert.Equal($"Output file \"{existingFilePath}\" already exists", exception.Message);
-            Assert.Equal("already here", await File.ReadAllTextAsync(existingFilePath));
+            Assert.Equal("already here", await File.ReadAllTextAsync(existingFilePath, TestContext.Current.CancellationToken));
         }
 
         [Theory]
@@ -110,11 +110,11 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([option, "-o", outputDirPath, Reference]);
+            await command.RunAsync([option, "-o", outputDirPath, Reference], TestContext.Current.CancellationToken);
 
             // Assert.
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
-            Assert.Equal(Content, await File.ReadAllTextAsync(Path.Combine(outputDirPath, "hello.txt")));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
+            Assert.Equal(Content, await File.ReadAllTextAsync(Path.Combine(outputDirPath, "hello.txt"), TestContext.Current.CancellationToken));
         }
 
         [Theory]
@@ -129,10 +129,10 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-o", outputDirPath, address]);
+            await command.RunAsync(["-o", outputDirPath, address], TestContext.Current.CancellationToken);
 
             // Assert.
-            Assert.Equal(Content, await File.ReadAllTextAsync(Path.Combine(outputDirPath, expectedFileName)));
+            Assert.Equal(Content, await File.ReadAllTextAsync(Path.Combine(outputDirPath, expectedFileName), TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -142,11 +142,11 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-o", outputDirPath, Reference + "/site/page.html"]);
+            await command.RunAsync(["-o", outputDirPath, Reference + "/site/page.html"], TestContext.Current.CancellationToken);
 
             // Assert.
             var expectedFilePath = Path.Combine(outputDirPath, "hello.txt");
-            Assert.Equal(Content, await File.ReadAllTextAsync(expectedFilePath));
+            Assert.Equal(Content, await File.ReadAllTextAsync(expectedFilePath, TestContext.Current.CancellationToken));
             gatewayServiceMock.Verify(
                 g => g.GetFileAsync(
                     new SwarmAddress(Reference + "/site/page.html"),
@@ -155,7 +155,7 @@ namespace Etherna.Cli.Commands.Etherna
                     null,
                     It.IsAny<CancellationToken>()),
                 Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine($"Saved to {expectedFilePath}"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteSuccessLine($"Saved to {expectedFilePath}"), Times.Once);
         }
 
         [Fact]
@@ -166,10 +166,10 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["--output", outputFilePath, Reference]);
+            await command.RunAsync(["--output", outputFilePath, Reference], TestContext.Current.CancellationToken);
 
             // Assert.
-            Assert.Equal(Content, await File.ReadAllTextAsync(outputFilePath));
+            Assert.Equal(Content, await File.ReadAllTextAsync(outputFilePath, TestContext.Current.CancellationToken));
             Assert.Equal([outputFilePath], Directory.GetFiles(outputDirPath));
         }
 
@@ -183,7 +183,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-o", outputDirPath, Reference]);
+            await command.RunAsync(["-o", outputDirPath, Reference], TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.Equal([Path.Combine(outputDirPath, "escaped.txt")], Directory.GetFiles(outputDirPath));
@@ -197,10 +197,10 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-o", outputDirPath, Reference]);
+            await command.RunAsync(["-o", outputDirPath, Reference], TestContext.Current.CancellationToken);
 
             // Assert.
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -210,9 +210,9 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"]));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"], TestContext.Current.CancellationToken));
             Assert.Equal("download: 'not-a-reference' is not a valid swarmaddress for RESOURCE.", exception.Message);
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Theory]
@@ -224,8 +224,8 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args));
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args, TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // Helpers.

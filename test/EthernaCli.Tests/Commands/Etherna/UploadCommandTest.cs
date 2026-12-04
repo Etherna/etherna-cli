@@ -77,7 +77,8 @@ namespace Etherna.Cli.Commands.Etherna
                 .Setup(p => p.CalculatePostageBatchDepthAsync(
                     It.IsAny<string[]>(),
                     It.IsAny<ushort>(),
-                    It.IsAny<RedundancyLevel>()))
+                    It.IsAny<RedundancyLevel>(),
+                    It.IsAny<CancellationToken>()))
                 .ReturnsAsync(BatchDepth);
             postageBatchServiceMock
                 .Setup(p => p.GetUsablePostageBatchAsync(
@@ -85,7 +86,8 @@ namespace Etherna.Cli.Commands.Etherna
                     It.IsAny<TimeSpan>(),
                     It.IsAny<bool>(),
                     It.IsAny<PostageBatchId?>(),
-                    It.IsAny<string?>()))
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()))
                 .ReturnsAsync(batchId);
         }
 
@@ -112,14 +114,15 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([filePath, directoryPath]);
+            await command.RunAsync([filePath, directoryPath], TestContext.Current.CancellationToken);
 
             // Assert.
             postageBatchServiceMock.Verify(
                 p => p.CalculatePostageBatchDepthAsync(
                     new[] { filePath, directoryPath },
                     0,
-                    RedundancyLevel.None),
+                    RedundancyLevel.None,
+                    It.IsAny<CancellationToken>()),
                 Times.Once);
             postageBatchServiceMock.Verify(
                 p => p.GetUsablePostageBatchAsync(
@@ -127,7 +130,8 @@ namespace Etherna.Cli.Commands.Etherna
                     TimeSpan.FromDays(365),
                     false,
                     null,
-                    null),
+                    null,
+                    It.IsAny<CancellationToken>()),
                 Times.Once);
         }
 
@@ -139,7 +143,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([filePath]);
+            await command.RunAsync([filePath], TestContext.Current.CancellationToken);
 
             // Assert.
             gatewayServiceMock.Verify(
@@ -155,13 +159,13 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-f", filePath]);
+            await command.RunAsync(["-f", filePath], TestContext.Current.CancellationToken);
 
             // Assert.
             gatewayServiceMock.Verify(
                 g => g.FundResourceDownloadAsync(fileReference, It.IsAny<CancellationToken>()),
                 Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resource traffic funded"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Resource traffic funded"), Times.Once);
         }
 
         [Fact]
@@ -172,7 +176,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["--postage", BatchIdString, filePath]);
+            await command.RunAsync(["--postage", BatchIdString, filePath], TestContext.Current.CancellationToken);
 
             // Assert.
             postageBatchServiceMock.Verify(
@@ -181,7 +185,8 @@ namespace Etherna.Cli.Commands.Etherna
                     TimeSpan.FromDays(365),
                     false,
                     batchId,
-                    null),
+                    null,
+                    It.IsAny<CancellationToken>()),
                 Times.Once);
         }
 
@@ -195,14 +200,15 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Action.
             await command.RunAsync(
-                ["-c", "3", "-r", "2", "--pin", "-A", "-l", "my-label", "-t", "30", filePath, directoryPath]);
+                ["-c", "3", "-r", "2", "--pin", "-A", "-l", "my-label", "-t", "30", filePath, directoryPath], TestContext.Current.CancellationToken);
 
             // Assert.
             postageBatchServiceMock.Verify(
                 p => p.CalculatePostageBatchDepthAsync(
                     new[] { filePath, directoryPath },
                     3,
-                    RedundancyLevel.Strong),
+                    RedundancyLevel.Strong,
+                    It.IsAny<CancellationToken>()),
                 Times.Once);
             postageBatchServiceMock.Verify(
                 p => p.GetUsablePostageBatchAsync(
@@ -210,7 +216,8 @@ namespace Etherna.Cli.Commands.Etherna
                     TimeSpan.FromDays(30),
                     true,
                     null,
-                    "my-label"),
+                    "my-label",
+                    It.IsAny<CancellationToken>()),
                 Times.Once);
             gatewayServiceMock.Verify(
                 g => g.UploadFileAsync(
@@ -253,13 +260,37 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([filePath]);
+            await command.RunAsync([filePath], TestContext.Current.CancellationToken);
 
             // Assert.
             VerifyUploadedFile(Times.Exactly(2));
             Assert.Equal([TimeSpan.FromSeconds(5)], timeProvider.Delays);
             ioServiceMock.Verify(io => io.WriteErrorLine($"Error uploading {filePath}"), Times.Once);
+            ioServiceMock.Verify(
+                io => io.WriteException(It.Is<HttpRequestException>(e => e.Message == "gateway unavailable")),
+                Times.Once);
             ioServiceMock.Verify(io => io.WriteLine($"Reference: {fileReference}"), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_RetriesNoUploadOfACanceledRun()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            using var cancellation = new CancellationTokenSource();
+            SetupUploadFile().Returns(() =>
+            {
+                cancellation.Cancel();
+                return Task.FromException<SwarmReference>(new TaskCanceledException());
+            });
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => command.RunAsync([filePath], cancellation.Token));
+            VerifyUploadedFile(Times.Once());
+            Assert.Empty(timeProvider.Delays);
+            ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
         }
 
         [Fact]
@@ -270,10 +301,10 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([filePath]);
+            await command.RunAsync([filePath], TestContext.Current.CancellationToken);
 
             // Assert.
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -289,11 +320,11 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Assert.
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => command.RunAsync(["-f", filePath, directoryPath]));
+                () => command.RunAsync(["-f", filePath, directoryPath], TestContext.Current.CancellationToken));
             Assert.Equal($"Can't fund the traffic of \"{filePath}\"", exception.Message);
+            Assert.Equal("gateway unavailable", Assert.IsType<HttpRequestException>(exception.InnerException).Message);
             ioServiceMock.Verify(io => io.WriteLine($"Reference: {fileReference}"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteErrorLine("Error funding resource traffic"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resource traffic funded"), Times.Never);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Resource traffic funded"), Times.Never);
 
             //the command stops at the first source that fails
             VerifyUploadedDirectory(directoryPath, Times.Never());
@@ -310,7 +341,7 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Assert.
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => command.RunAsync([filePath, directoryPath]));
+                () => command.RunAsync([filePath, directoryPath], TestContext.Current.CancellationToken));
             Assert.Equal($"Can't upload \"{filePath}\" after 10 retries", exception.Message);
             VerifyUploadedFile(Times.Exactly(10));
 
@@ -328,8 +359,8 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["-A"]));
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["-A"], TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -340,7 +371,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([directoryPath]);
+            await command.RunAsync([directoryPath], TestContext.Current.CancellationToken);
 
             // Assert.
             VerifyUploadedDirectory(directoryPath, Times.Once());
@@ -356,7 +387,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([filePath]);
+            await command.RunAsync([filePath], TestContext.Current.CancellationToken);
 
             // Assert.
             VerifyUploadedFile(Times.Once());
@@ -374,7 +405,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([filePath, directoryPath]);
+            await command.RunAsync([filePath, directoryPath], TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(io => io.WriteLine($"Reference: {fileReference}"), Times.Once);
@@ -393,7 +424,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([filePath]);
+            await command.RunAsync([filePath], TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(io => io.WriteLine("Retry..."), Times.Once);

@@ -12,12 +12,17 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Services
 {
     internal interface IAuthenticationService
     {
-        Task SignInAsync();
+        /// <summary>
+        /// Sign in the user: with the api key when it is given, in the browser otherwise
+        /// </summary>
+        /// <param name="cancellationToken">The cancellation token, also stopping the wait for the browser</param>
+        Task SignInAsync(CancellationToken cancellationToken = default);
     }
 }

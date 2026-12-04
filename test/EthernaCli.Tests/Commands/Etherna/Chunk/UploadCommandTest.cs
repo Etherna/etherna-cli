@@ -61,7 +61,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                     It.IsAny<TimeSpan>(),
                     It.IsAny<bool>(),
                     It.IsAny<PostageBatchId?>(),
-                    It.IsAny<string?>()))
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()))
                 .ReturnsAsync(batchId);
         }
 
@@ -88,7 +89,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([tempDirectory.DirPath]);
+            await command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             postageBatchServiceMock.Verify(
@@ -97,7 +98,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                     TimeSpan.FromDays(365),
                     false,
                     null,
-                    null),
+                    null,
+                    It.IsAny<CancellationToken>()),
                 Times.Once);
         }
 
@@ -109,16 +111,17 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
 
             // Assert.
             var exception = await Assert.ThrowsAsync<ArgumentException>(
-                () => command.RunAsync([tempDirectory.DirPath]));
+                () => command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken));
             Assert.Equal($"No chunks found in \"{tempDirectory.DirPath}\"", exception.Message);
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
             postageBatchServiceMock.Verify(
                 p => p.GetUsablePostageBatchAsync(
                     It.IsAny<int>(),
                     It.IsAny<TimeSpan>(),
                     It.IsAny<bool>(),
                     It.IsAny<PostageBatchId?>(),
-                    It.IsAny<string?>()),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
@@ -127,14 +130,14 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         {
             // Setup.
             WriteChunkFiles("abcd01");
-            await File.WriteAllTextAsync(tempDirectory.GetPath("notes.txt"), "not a chunk");
+            await File.WriteAllTextAsync(tempDirectory.GetPath("notes.txt"), "not a chunk", TestContext.Current.CancellationToken);
             await File.WriteAllTextAsync(
                 tempDirectory.GetPath(BuildChunkHash("ef0001") + LocalDirectoryChunkStore.SocFileExtension),
-                "not a content addressed chunk");
+                "not a content addressed chunk", TestContext.Current.CancellationToken);
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([tempDirectory.DirPath]);
+            await command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             var uploadedChunk = Assert.Single(Assert.Single(uploadedBatches));
@@ -149,7 +152,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["--postage", BatchIdString, tempDirectory.DirPath]);
+            await command.RunAsync(["--postage", BatchIdString, tempDirectory.DirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             postageBatchServiceMock.Verify(
@@ -158,7 +161,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                     TimeSpan.FromDays(365),
                     false,
                     batchId,
-                    null),
+                    null,
+                    It.IsAny<CancellationToken>()),
                 Times.Once);
         }
 
@@ -170,7 +174,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-A", "-l", "my-label", "-t", "30", tempDirectory.DirPath]);
+            await command.RunAsync(["-A", "-l", "my-label", "-t", "30", tempDirectory.DirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             postageBatchServiceMock.Verify(
@@ -179,7 +183,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                     TimeSpan.FromDays(30),
                     true,
                     null,
-                    "my-label"),
+                    "my-label",
+                    It.IsAny<CancellationToken>()),
                 Times.Once);
         }
 
@@ -198,7 +203,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([tempDirectory.DirPath]);
+            await command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             gatewayServiceMock.Verify(
@@ -209,7 +214,41 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                 Times.Exactly(2));
             Assert.Equal([TimeSpan.FromSeconds(5)], timeProvider.Delays);
             ioServiceMock.Verify(io => io.WriteErrorLine("Error uploading chunks"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Uploaded 2 chunks successfully."), Times.Once);
+            ioServiceMock.Verify(
+                io => io.WriteException(It.Is<HttpRequestException>(e => e.Message == "gateway unavailable")),
+                Times.Once);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Uploaded 2 chunks successfully."), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_RetriesNoUploadOfACanceledRun()
+        {
+            // Setup.
+            WriteChunkFiles("abcd01");
+            using var cancellation = new CancellationTokenSource();
+            gatewayServiceMock
+                .Setup(g => g.ChunksBulkUploadAsync(
+                    It.IsAny<SwarmChunk[]>(),
+                    It.IsAny<PostageBatchId>(),
+                    It.IsAny<CancellationToken>()))
+                .Returns(() =>
+                {
+                    cancellation.Cancel();
+                    return Task.FromException(new TaskCanceledException());
+                });
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => command.RunAsync([tempDirectory.DirPath], cancellation.Token));
+            gatewayServiceMock.Verify(
+                g => g.ChunksBulkUploadAsync(
+                    It.IsAny<SwarmChunk[]>(),
+                    It.IsAny<PostageBatchId>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+            Assert.Empty(timeProvider.Delays);
+            ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
         }
 
         [Fact]
@@ -220,10 +259,10 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([tempDirectory.DirPath]);
+            await command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken);
 
             // Assert.
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -241,7 +280,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
 
             // Assert.
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => command.RunAsync([tempDirectory.DirPath]));
+                () => command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken));
             Assert.Equal("Can't upload the chunks after 10 retries: 0 of 2 uploaded", exception.Message);
             gatewayServiceMock.Verify(
                 g => g.ChunksBulkUploadAsync(
@@ -250,7 +289,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                     It.IsAny<CancellationToken>()),
                 Times.Exactly(10));
             ioServiceMock.Verify(
-                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("successfully"))),
+                io => io.WriteSuccessLine(It.Is<string>(l => l.Contains("successfully"))),
                 Times.Never);
 
             //no wait follows the last attempt
@@ -265,8 +304,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
 
             // Assert.
             await Assert.ThrowsAsync<DirectoryNotFoundException>(
-                () => command.RunAsync([tempDirectory.GetPath("missing")]));
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+                () => command.RunAsync([tempDirectory.GetPath("missing")], TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -277,8 +316,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
 
             // Assert.
             await Assert.ThrowsAsync<ArgumentException>(
-                () => command.RunAsync([tempDirectory.DirPath, tempDirectory.DirPath]));
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+                () => command.RunAsync([tempDirectory.DirPath, tempDirectory.DirPath], TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -302,7 +341,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([tempDirectory.DirPath]);
+            await command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.Equal([25000, 1], uploadedBatches.Select(b => b.Length));
@@ -310,13 +349,15 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                 chunkHashPrefixes.Select(BuildChunkHash).Order(),
                 uploadedBatches.SelectMany(b => b).Select(c => c.Hash.ToString()).Order());
             ioServiceMock.Verify(
-                io => io.Write(It.Is<string?>(l =>
-                    l != null &&
+                io => io.WriteProgress(It.Is<string>(l =>
                     l.StartsWith("Uploading chunks (", StringComparison.Ordinal) &&
-                    l.Contains("%) 25000 chunks of 25001. ETA: 00:00:00") &&
-                    l.EndsWith('\r'))),
+                    l.EndsWith("%) 25000 chunks of 25001. ETA: 00:00:00", StringComparison.Ordinal)), false),
                 Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Uploaded 25001 chunks successfully."), Times.Once);
+            //the last state of the progress, before the outcome
+            ioServiceMock.Verify(
+                io => io.WriteProgress("Uploading chunks (100.00%) 25001 chunks of 25001. ETA: 00:00:00", false),
+                Times.Once);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Uploaded 25001 chunks successfully."), Times.Once);
         }
 
         [Fact]
@@ -327,7 +368,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([tempDirectory.DirPath]);
+            await command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             var uploadedChunks = Assert.Single(uploadedBatches);
@@ -341,7 +382,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                 g => g.ChunksBulkUploadAsync(It.IsAny<SwarmChunk[]>(), batchId, It.IsAny<CancellationToken>()),
                 Times.Once);
             ioServiceMock.Verify(io => io.WriteLine("Start uploading 3 chunks..."), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Uploaded 3 chunks successfully."), Times.Once);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Uploaded 3 chunks successfully."), Times.Once);
         }
 
         [Fact]
@@ -359,7 +400,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([tempDirectory.DirPath]);
+            await command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(io => io.WriteLine("Retry..."), Times.Once);

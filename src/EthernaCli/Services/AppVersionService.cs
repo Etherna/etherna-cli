@@ -33,6 +33,7 @@ namespace Etherna.Cli.Services
     {
         // Consts.
         private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(10);
+        private const string ReleasesUrl = "https://api.github.com/repos/Etherna/etherna-cli/releases";
 
         // Properties.
         [SuppressMessage("Design", "CA1065:Do not raise exceptions in unexpected locations")]
@@ -41,21 +42,22 @@ namespace Etherna.Cli.Services
             throw new InvalidOperationException("Invalid assembly version"));
 
         // Methods.
-        public async Task<bool> CheckNewVersionAsync()
+        public async Task<bool> CheckNewVersionAsync(CancellationToken cancellationToken = default)
         {
             // Get last version form github releases.
             //a timeout shorter than the one of the client: an unreachable GitHub must not hold the command
             using var timeout = new CancellationTokenSource(CheckTimeout, timeProvider);
+            using var checkCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                timeout.Token,
+                cancellationToken);
             try
             {
                 using var httpClient = httpClientFactory.CreateClient();
                 httpClient.DefaultRequestHeaders.Add("User-Agent", "EthernaCli");
-                var gitUrl = "https://api.github.com/repos/Etherna/etherna-cli/releases";
-                var response = await httpClient.GetAsync(gitUrl, timeout.Token);
-                response.EnsureSuccessStatusCode();
-                var gitReleaseVersionsDto = await response.Content.ReadFromJsonAsync(
+                var gitReleaseVersionsDto = await httpClient.GetFromJsonAsync(
+                    ReleasesUrl,
                     GitHubJsonSerializerContext.Default.ListGitReleaseVersionDto,
-                    timeout.Token);
+                    checkCancellation.Token);
 
                 if (gitReleaseVersionsDto is null)
                     return false;
@@ -82,14 +84,14 @@ namespace Etherna.Cli.Services
                          A new release is available: {lastVersion.Version}
                          Upgrade now, or check out the release page at:
                            {lastVersion.Url}
-                         """);
+                         """, false);
                     return true;
                 }
 
                 return false;
             }
 #pragma warning disable CA1031
-            catch (Exception ex)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
             {
                 var error = ex is OperationCanceledException && timeout.IsCancellationRequested

@@ -21,6 +21,7 @@ using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -41,7 +42,7 @@ namespace Etherna.Cli.Services
             var appVersionService = BuildAppVersionService(_ => BuildReleasesResponse(BuildRelease("v0.0.1")));
 
             // Action.
-            await appVersionService.CheckNewVersionAsync();
+            await appVersionService.CheckNewVersionAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             var request = Assert.Single(requests);
@@ -63,7 +64,7 @@ namespace Etherna.Cli.Services
                 BuildRelease("v0.0.1")));
 
             // Action.
-            var result = await appVersionService.CheckNewVersionAsync();
+            var result = await appVersionService.CheckNewVersionAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.False(result);
@@ -81,7 +82,7 @@ namespace Etherna.Cli.Services
                 timeProvider);
 
             // Action.
-            var result = await appVersionService.CheckNewVersionAsync();
+            var result = await appVersionService.CheckNewVersionAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.False(result);
@@ -101,7 +102,7 @@ namespace Etherna.Cli.Services
                 _ => throw new HttpRequestException("github unreachable"));
 
             // Action.
-            var result = await appVersionService.CheckNewVersionAsync();
+            var result = await appVersionService.CheckNewVersionAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.False(result);
@@ -126,7 +127,7 @@ namespace Etherna.Cli.Services
             });
 
             // Action.
-            var result = await appVersionService.CheckNewVersionAsync();
+            var result = await appVersionService.CheckNewVersionAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.False(result);
@@ -145,7 +146,7 @@ namespace Etherna.Cli.Services
                 _ => BuildReleasesResponse(BuildRelease("v0.0.1"), BuildRelease("v999.1.0"), BuildRelease("v999.0.2")));
 
             // Action.
-            var result = await appVersionService.CheckNewVersionAsync();
+            var result = await appVersionService.CheckNewVersionAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.True(result);
@@ -153,7 +154,7 @@ namespace Etherna.Cli.Services
                 io => io.WriteLine(It.Is<string?>(l =>
                     l != null &&
                     l.Contains("A new release is available: 999.1.0") &&
-                    l.Contains(BuildReleaseUrl("v999.1.0")))),
+                    l.Contains(BuildReleaseUrl("v999.1.0"))), false),
                 Times.Once);
             ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
         }
@@ -165,7 +166,7 @@ namespace Etherna.Cli.Services
             var appVersionService = BuildAppVersionService(_ => BuildReleasesResponse());
 
             // Action.
-            var result = await appVersionService.CheckNewVersionAsync();
+            var result = await appVersionService.CheckNewVersionAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.False(result);
@@ -181,7 +182,7 @@ namespace Etherna.Cli.Services
                 _ => BuildReleasesResponse(BuildRelease("v0.0.1"), BuildRelease(currentTag)));
 
             // Action.
-            var result = await appVersionService.CheckNewVersionAsync();
+            var result = await appVersionService.CheckNewVersionAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.False(result);
@@ -199,13 +200,27 @@ namespace Etherna.Cli.Services
                 BuildRelease("v0.0.1")));
 
             // Action.
-            var result = await appVersionService.CheckNewVersionAsync();
+            var result = await appVersionService.CheckNewVersionAsync(TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.True(result);
             ioServiceMock.Verify(
-                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("A new release is available: 999.1.0"))),
+                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("A new release is available: 999.1.0")), false),
                 Times.Once);
+            ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CheckNewVersionAsync_ThrowsWhenTheRunIsCanceled()
+        {
+            // Setup.
+            using var cancellation = new CancellationTokenSource();
+            await cancellation.CancelAsync();
+            var appVersionService = BuildAppVersionService(_ => BuildReleasesResponse(BuildRelease("v999.0.0")));
+
+            // Assert.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => appVersionService.CheckNewVersionAsync(cancellation.Token));
             ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
         }
 
@@ -279,7 +294,7 @@ namespace Etherna.Cli.Services
         private void VerifyNoNewReleaseReported()
         {
             ioServiceMock.Verify(
-                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("A new release is available"))),
+                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("A new release is available")), false),
                 Times.Never);
             ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
         }

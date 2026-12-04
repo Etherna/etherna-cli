@@ -11,10 +11,7 @@ Download the package of your system from the [release page](https://github.com/E
 
 ```
 etherna
-A CLI interface to Etherna services.
-
-    Program distributed under AGPLv3 license. Copyright since 2024 by Etherna SA.
-    You can find source code at: https://github.com/Etherna/etherna-cli
+A CLI interface to Etherna services
 
 Usage:  etherna [OPTIONS] COMMAND
 
@@ -35,6 +32,9 @@ Options:
 
 Option requirements:
   --api-key, --api-key-file are mutual exclusive.
+
+Program distributed under AGPLv3 license. Copyright since 2024 by Etherna SA.
+You can find source code at: https://github.com/Etherna/etherna-cli
 
 Run 'etherna -h' or 'etherna --help' to print help.
 Run 'etherna COMMAND -h' or 'etherna COMMAND --help' for more information on a command.

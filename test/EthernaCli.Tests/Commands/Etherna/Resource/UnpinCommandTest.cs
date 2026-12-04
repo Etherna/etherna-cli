@@ -65,11 +65,11 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand(gatewayService);
 
             // Action.
-            await command.RunAsync([ReferenceString]);
+            await command.RunAsync([ReferenceString], TestContext.Current.CancellationToken);
 
             // Assert.
             ioServiceMock.Verify(io => io.WriteLine("Resource was not pinned by the user"), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resource unpinned"), Times.Never);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Resource unpinned"), Times.Never);
             ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
         }
 
@@ -80,10 +80,10 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([ReferenceString]);
+            await command.RunAsync([ReferenceString], TestContext.Current.CancellationToken);
 
             // Assert.
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Once);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Theory]
@@ -101,9 +101,9 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // Assert.
             var exception = await Assert.ThrowsAnyAsync<SwarmSdkApiException>(
-                () => command.RunAsync([ReferenceString]));
+                () => command.RunAsync([ReferenceString], TestContext.Current.CancellationToken));
             Assert.Equal(500, exception.StatusCode);
-            ioServiceMock.Verify(io => io.WriteLine("Resource unpinned"), Times.Never);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Resource unpinned"), Times.Never);
             ioServiceMock.Verify(io => io.WriteLine("Resource was not pinned by the user"), Times.Never);
         }
 
@@ -114,9 +114,9 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"]));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"], TestContext.Current.CancellationToken));
             Assert.Equal("unpin: 'not-a-reference' is not a valid swarmreference for RESOURCE_REF.", exception.Message);
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -126,8 +126,8 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([ReferenceString, ReferenceString]));
-            authServiceMock.Verify(a => a.SignInAsync(), Times.Never);
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([ReferenceString, ReferenceString], TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -137,7 +137,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync([ReferenceString]);
+            await command.RunAsync([ReferenceString], TestContext.Current.CancellationToken);
 
             // Assert.
             gatewayServiceMock.Verify(
@@ -145,7 +145,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
                 Times.Once);
             gatewayServiceMock.VerifyNoOtherCalls();
             ioServiceMock.Verify(io => io.WriteLine($"Unpinning resource {ReferenceString}..."), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resource unpinned"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteSuccessLine("Resource unpinned"), Times.Once);
         }
 
         // Helpers.

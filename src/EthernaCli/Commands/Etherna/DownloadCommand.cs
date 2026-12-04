@@ -39,7 +39,7 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Authenticate user.
             if (!Options.RunAnonymously.IsFound)
-                await authService.SignInAsync();
+                await authService.SignInAsync(cancellationToken);
 
             // Download resource.
             IoService.WriteLine($"Downloading {address}...");
@@ -72,7 +72,7 @@ namespace Etherna.Cli.Commands.Etherna
                 throw;
             }
 
-            IoService.WriteLine($"Saved to {outputPath}");
+            IoService.WriteSuccessLine($"Saved to {outputPath}");
         }
     }
 }

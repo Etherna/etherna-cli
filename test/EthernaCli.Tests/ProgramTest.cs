@@ -12,13 +12,22 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.Authentication.Native;
+using Etherna.Authentication.Native.CodeFlow;
 using Etherna.Cli.Services;
+using Etherna.CliHelper.Services;
 using Etherna.SwarmSdk;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Moq;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -54,6 +63,25 @@ namespace Etherna.Cli
 
         // Tests.
         [Theory]
+        [InlineData(EthernaNativeDefaults.ApiKeyAuthenticationScheme)]
+        [InlineData(EthernaNativeDefaults.CodeAuthenticationScheme)]
+        public void ConfigureServices_AsksTheScopeOfTheGatewayAtSignIn(string authenticationScheme)
+        {
+            // Setup.
+            var services = new ServiceCollection();
+
+            // Action.
+            Program.ConfigureServices(services, ["upload", "source"]);
+
+            // Assert.
+            using var serviceProvider = services.BuildServiceProvider();
+            var openIdConnectOptions = serviceProvider
+                .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+                .Get(authenticationScheme);
+            Assert.Contains("userApi.gateway", openIdConnectOptions.Scope);
+        }
+
+        [Theory]
         [InlineData("-k", "id.secret", "--bee", "--dry", "--gateway-url", "http://localhost:1633/", "upload", "source")]
         [InlineData("upload", "-k", "id.secret", "--bee", "--dry", "--gateway-url", "http://localhost:1633/", "source")]
         [InlineData("resource", "--bee", "-k", "id.secret", "pin", "--gateway-url", "http://localhost:1633/", "--dry", ResourceRef)]
@@ -72,6 +100,27 @@ namespace Etherna.Cli
             Assert.Equal(SwarmClients.Bee, swarmClient.ApiCompatibility);
             Assert.True(swarmClient.IsDryMode);
             Assert.Equal("id.secret", serviceProvider.GetRequiredService<AuthenticationServiceOptions>().ApiKey);
+        }
+
+        [Fact]
+        public void ConfigureServices_ShowsTheUrlOfTheBrowserSignIn()
+        {
+            // Setup.
+            const string signInUrl = "https://sso.etherna.io/connect/authorize?client_id=cli";
+            var services = new ServiceCollection();
+            Program.ConfigureServices(services, ["upload", "source"]);
+            using var serviceProvider = services.BuildServiceProvider();
+            var signInUrlCallback = serviceProvider
+                .GetRequiredService<IOptions<EthernaCodeSignInServiceOptions>>()
+                .Value.SignInUrlCallback;
+
+            // Action.
+            Assert.NotNull(signInUrlCallback);
+            signInUrlCallback(signInUrl);
+
+            // Assert.
+            Assert.Contains($"  {signInUrl}", output.ToString());
+            Assert.Equal("", error.ToString());
         }
 
         [Theory]
@@ -129,7 +178,7 @@ namespace Etherna.Cli
         public async Task Main_PrintsTheHelpEmbeddedInTheReadme()
         {
             // Setup.
-            var readmeLines = await File.ReadAllLinesAsync(Path.Combine(FindRepositoryPath(), "README.md"));
+            var readmeLines = await File.ReadAllLinesAsync(Path.Combine(FindRepositoryPath(), "README.md"), TestContext.Current.CancellationToken);
             var readmeHelpLines = readmeLines
                 .SkipWhile(l => l != "```").Skip(1)
                 .TakeWhile(l => l != "```");
@@ -234,6 +283,26 @@ namespace Etherna.Cli
         }
 
         [Fact]
+        public async Task Main_StampsTheLinesOfTheRunButTheBanner()
+        {
+            // Setup.
+            using var tempDirectory = new TempDirectory();
+            var sourcePath = tempDirectory.GetPath("source.txt");
+            await File.WriteAllTextAsync(sourcePath, "Etherna CLI", TestContext.Current.CancellationToken);
+
+            // Action.
+            //-i keeps the update check off GitHub
+            var exitCode = await Program.Main(["-i", "chunk", "create", sourcePath, tempDirectory.GetPath("chunks")]);
+
+            // Assert.
+            Assert.Equal(0, exitCode);
+            var lines = output.ToString().ReplaceLineEndings("\n").Split('\n');
+            Assert.StartsWith("Etherna CLI (v", lines[0], StringComparison.Ordinal);
+            Assert.Equal("", lines[1]);
+            Assert.Matches(@"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] Created \d+ chunks$", lines[2]);
+        }
+
+        [Fact]
         public async Task Main_WritesAnUnexpectedErrorInFullOnTheStandardError()
         {
             // Setup.
@@ -268,7 +337,118 @@ namespace Etherna.Cli
             Assert.Equal("", output.ToString());
         }
 
+        [Fact]
+        public async Task RunAsync_CancelsTheRunAtTheFirstCancelKey()
+        {
+            // Setup.
+            var cancelKeyPress = CreateCancelKeyPress();
+            var ioServiceMock = new Mock<IIoService>();
+            //the key is pressed while the etherna command runs, before its sub command
+            ioServiceMock.Setup(io => io.WriteLine(It.Is<string?>(v => v != null && v.StartsWith("Etherna CLI", StringComparison.Ordinal)), false))
+                .Callback(() => ioServiceMock.Raise(io => io.CancelKeyPress += null, cancelKeyPress));
+            using var cancellation = new CancellationTokenSource();
+
+            // Action.
+            var exitCode = await RunChunkCreateAsync(ioServiceMock.Object, cancellation);
+
+            // Assert.
+            Assert.True(cancelKeyPress.Cancel); //the process keeps running, to end the run
+            Assert.Equal(1, exitCode);
+            ioServiceMock.Verify(io => io.WriteErrorLine("Canceled", false), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_EndsTheProcessAtTheSecondCancelKey()
+        {
+            // Setup.
+            var firstCancelKeyPress = CreateCancelKeyPress();
+            var secondCancelKeyPress = CreateCancelKeyPress();
+            var ioServiceMock = new Mock<IIoService>();
+            ioServiceMock.Setup(io => io.WriteLine(It.Is<string?>(v => v != null && v.StartsWith("Etherna CLI", StringComparison.Ordinal)), false))
+                .Callback(() =>
+                {
+                    ioServiceMock.Raise(io => io.CancelKeyPress += null, firstCancelKeyPress);
+                    ioServiceMock.Raise(io => io.CancelKeyPress += null, secondCancelKeyPress);
+                });
+            using var cancellation = new CancellationTokenSource();
+
+            // Action.
+            await RunChunkCreateAsync(ioServiceMock.Object, cancellation);
+
+            // Assert.
+            Assert.True(firstCancelKeyPress.Cancel);
+            Assert.False(secondCancelKeyPress.Cancel);
+        }
+
+        [Fact]
+        public async Task RunAsync_ReportsACanceledRun()
+        {
+            // Setup.
+            using var cancellation = new CancellationTokenSource();
+            await cancellation.CancelAsync();
+
+            // Action.
+            var exitCode = await RunChunkCreateAsync(new ConsoleIoService(), cancellation);
+
+            // Assert.
+            Assert.Equal(1, exitCode);
+            Assert.Equal("Canceled", error.ToString().Trim());
+            Assert.DoesNotContain("Exception", output.ToString());
+        }
+
+        [Fact]
+        public async Task RunAsync_StopsListeningToTheCancelKeyAfterTheRun()
+        {
+            // Setup.
+            var cancelKeyPress = CreateCancelKeyPress();
+            var ioServiceMock = new Mock<IIoService>();
+            using var cancellation = new CancellationTokenSource();
+            await Program.RunAsync(["--help"], ioServiceMock.Object, cancellation);
+
+            // Action.
+            ioServiceMock.Raise(io => io.CancelKeyPress += null, cancelKeyPress);
+
+            // Assert.
+            Assert.False(cancelKeyPress.Cancel);
+            Assert.False(cancellation.IsCancellationRequested);
+        }
+
+        [Fact]
+        public async Task RunAsync_WritesOnTheIoServiceOfTheRun()
+        {
+            // Setup.
+            using var tempDirectory = new TempDirectory();
+            var ioServiceMock = new Mock<IIoService>();
+            using var cancellation = new CancellationTokenSource();
+
+            // Action.
+            //-i keeps the update check off GitHub
+            var exitCode = await Program.RunAsync(
+                ["-i", "chunk", "create", tempDirectory.GetPath("missing"), tempDirectory.GetPath("chunks")],
+                ioServiceMock.Object,
+                cancellation);
+
+            // Assert.
+            //the commands write through it, and the error is reported on it
+            Assert.Equal(1, exitCode);
+            ioServiceMock.Verify(io => io.WriteLine(It.Is<string?>(v => v != null && v.StartsWith("Etherna CLI", StringComparison.Ordinal)), false), Times.Once);
+            ioServiceMock.Verify(io => io.WriteErrorLine(It.Is<string>(v => v.StartsWith("System.IO.FileNotFoundException: Source path does not exist", StringComparison.Ordinal)), false), Times.Once);
+            Assert.Equal("", output.ToString());
+            Assert.Equal("", error.ToString());
+        }
+
         // Helpers.
+        /// <summary>
+        /// Create the args of a Ctrl+C pressed, whose constructor is not public
+        /// </summary>
+        private static ConsoleCancelEventArgs CreateCancelKeyPress() =>
+            (ConsoleCancelEventArgs)Activator.CreateInstance(
+                typeof(ConsoleCancelEventArgs),
+                BindingFlags.Instance | BindingFlags.NonPublic,
+                null,
+                [ConsoleSpecialKey.ControlC],
+                CultureInfo.InvariantCulture)!;
+
         private static string FindRepositoryPath()
         {
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -278,17 +458,35 @@ namespace Etherna.Cli
         }
 
         /// <summary>
-        /// Run the program in its own process, the only way to read the exit code it gives to the shell
+        /// Run chunk create on a source file, which observes the cancellation of the run
+        /// </summary>
+        private static async Task<int> RunChunkCreateAsync(IIoService ioService, CancellationTokenSource cancellation)
+        {
+            using var tempDirectory = new TempDirectory();
+            var sourcePath = tempDirectory.GetPath("source.txt");
+            await File.WriteAllTextAsync(sourcePath, "Etherna CLI", TestContext.Current.CancellationToken);
+
+            //-i keeps the update check off GitHub
+            return await Program.RunAsync(
+                ["-i", "chunk", "create", sourcePath, tempDirectory.GetPath("chunks")],
+                ioService,
+                cancellation);
+        }
+
+        /// <summary>
+        /// Run the program in its own process, the only way to read the exit code it gives to the shell. It is
+        /// started from its app host, which the build copies beside the tests: the process of the tests is their
+        /// own executable, not the dotnet host
         /// </summary>
         private static async Task<int> RunProgramProcessAsync(params string[] args)
         {
             using var process = new Process();
-            process.StartInfo = new ProcessStartInfo(Environment.ProcessPath ?? "dotnet")
+            process.StartInfo = new ProcessStartInfo(
+                Path.ChangeExtension(typeof(Program).Assembly.Location, OperatingSystem.IsWindows() ? ".exe" : null))
             {
                 RedirectStandardError = true,
                 RedirectStandardOutput = true
             };
-            process.StartInfo.ArgumentList.Add(typeof(Program).Assembly.Location);
             foreach (var arg in args)
                 process.StartInfo.ArgumentList.Add(arg);
 

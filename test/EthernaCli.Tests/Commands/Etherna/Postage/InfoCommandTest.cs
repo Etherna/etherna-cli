@@ -54,7 +54,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
         // Constructor.
         public InfoCommandTest()
         {
-            ioServiceMock.Setup(io => io.WriteLine(It.IsAny<string?>())).Callback<string?>(writtenLines.Add);
+            ioServiceMock.Setup(io => io.WriteLine(It.IsAny<string?>(), false))
+                .Callback<string?, bool>((line, _) => writtenLines.Add(line));
         }
 
         // Tests.
@@ -77,7 +78,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand(gatewayServiceMock.Object);
 
             // Action.
-            await command.RunAsync([BatchIdString]);
+            await command.RunAsync([BatchIdString], TestContext.Current.CancellationToken);
 
             // Assert.
             using var json = JsonDocument.Parse(Assert.Single(writtenLines, l => l is not null && l.StartsWith('{'))!);
@@ -108,10 +109,10 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand(gatewayService);
 
             // Action.
-            await command.RunAsync([BatchIdString]);
+            await command.RunAsync([BatchIdString], TestContext.Current.CancellationToken);
 
             // Assert.
-            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found."), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found.", false), Times.Once);
         }
 
         [Fact]
@@ -122,7 +123,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand(gatewayServiceMock.Object);
 
             // Action.
-            await command.RunAsync([BatchIdString]);
+            await command.RunAsync([BatchIdString], TestContext.Current.CancellationToken);
 
             // Assert.
             Assert.Single(writtenLines, l => l is not null && l.StartsWith('{'));
@@ -142,9 +143,9 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand(gatewayService);
 
             // Assert.
-            var exception = await Assert.ThrowsAnyAsync<SwarmSdkApiException>(() => command.RunAsync([BatchIdString]));
+            var exception = await Assert.ThrowsAnyAsync<SwarmSdkApiException>(() => command.RunAsync([BatchIdString], TestContext.Current.CancellationToken));
             Assert.Equal(500, exception.StatusCode);
-            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found."), Times.Never);
+            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found.", false), Times.Never);
         }
 
         [Fact]
@@ -157,8 +158,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand(gatewayServiceMock.Object);
 
             // Assert.
-            await Assert.ThrowsAsync<HttpRequestException>(() => command.RunAsync([BatchIdString]));
-            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found."), Times.Never);
+            await Assert.ThrowsAsync<HttpRequestException>(() => command.RunAsync([BatchIdString], TestContext.Current.CancellationToken));
+            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found.", false), Times.Never);
         }
 
         [Fact]
@@ -168,7 +169,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand(gatewayServiceMock.Object);
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-batch-id"]));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-batch-id"], TestContext.Current.CancellationToken));
             Assert.Equal("info: 'not-a-batch-id' is not a valid postagebatchid for POSTAGE_ID.", exception.Message);
             gatewayServiceMock.VerifyNoOtherCalls();
         }
@@ -180,7 +181,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand(gatewayServiceMock.Object);
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([BatchIdString, BatchIdString]));
+            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([BatchIdString, BatchIdString], TestContext.Current.CancellationToken));
         }
 
         // Helpers.

@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherna.Cli.Services
@@ -26,7 +27,9 @@ namespace Etherna.Cli.Services
         /// <summary>
         /// Write the last release published on GitHub when it is newer than the running version
         /// </summary>
+        /// <param name="cancellationToken">The cancellation token of the run. A check that fails, or that GitHub
+        /// doesn't answer in time, is reported without throwing, but a canceled run throws</param>
         /// <returns>True when a newer release is available</returns>
-        Task<bool> CheckNewVersionAsync();
+        Task<bool> CheckNewVersionAsync(CancellationToken cancellationToken = default);
     }
 }

@@ -37,7 +37,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             var resourceRef = Arguments.ResourceRef.Value;
 
             // Authenticate user.
-            await authService.SignInAsync();
+            await authService.SignInAsync(cancellationToken);
 
             // Pin resource.
             IoService.WriteLine($"Pinning resource {resourceRef}...");
@@ -47,7 +47,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
                 throw new InvalidOperationException(
                     $"Can't pin resource {resourceRef}: the gateway doesn't find it");
 
-            IoService.WriteLine("Resource pinned");
+            IoService.WriteSuccessLine("Resource pinned");
         }
     }
 }

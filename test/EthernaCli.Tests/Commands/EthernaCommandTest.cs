@@ -21,7 +21,10 @@ using Etherna.SwarmSdk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using System;
+using System.Drawing;
 using System.IO;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -45,8 +48,7 @@ namespace Etherna.Cli.Commands
             // Assert.
             Assert.Equal("etherna", command.Name);
             Assert.True(command.IsRootCommand);
-            Assert.StartsWith("A CLI interface to Etherna services.", command.Description, StringComparison.Ordinal);
-            Assert.Contains("https://github.com/Etherna/etherna-cli", command.Description);
+            Assert.Equal("A CLI interface to Etherna services", command.Description);
         }
 
         [Fact]
@@ -57,10 +59,10 @@ namespace Etherna.Cli.Commands
             var command = BuildCommand();
 
             // Action.
-            await Record.ExceptionAsync(() => command.RunAsync(args));
+            await Record.ExceptionAsync(() => command.RunAsync(args, TestContext.Current.CancellationToken));
 
             // Assert.
-            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Once);
+            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Theory]
@@ -74,7 +76,7 @@ namespace Etherna.Cli.Commands
 
             // Assert.
             await AssertSubCommandRunAsync(command, args);
-            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Never);
+            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Theory]
@@ -87,7 +89,7 @@ namespace Etherna.Cli.Commands
 
             // Assert.
             await AssertSubCommandRunAsync(command, args);
-            ioServiceMock.Verify(io => io.WriteLine("Dry Run"), Times.Exactly(expectedPrints));
+            ioServiceMock.Verify(io => io.WriteLine("Dry Run", false), Times.Exactly(expectedPrints));
         }
 
         [Theory]
@@ -98,27 +100,32 @@ namespace Etherna.Cli.Commands
         public async Task RunAsync_PrintsTheHelpWithItsCommandsAndOptions(params string[] args)
         {
             // Setup.
+            //the help is written in pieces, never stamped, its headers and its names in their colors
+            var help = new StringBuilder();
+            ioServiceMock.Setup(io => io.Write(It.IsAny<string?>(), false))
+                .Callback<string?, bool>((value, _) => help.Append(value));
+            ioServiceMock.Setup(io => io.Write(It.IsAny<string?>(), It.IsAny<Color>()))
+                .Callback<string?, Color>((value, _) => help.Append(value));
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(args);
+            await command.RunAsync(args, TestContext.Current.CancellationToken);
 
             // Assert.
-            ioServiceMock.Verify(
-                io => io.Write(It.Is<string?>(help =>
-                    help != null &&
-                    help.Contains("Usage:  etherna [OPTIONS] COMMAND") &&
-                    help.Contains("  chunk    Manage swarm chunks") &&
-                    help.Contains("  -k, --api-key string         Api Key (optional)") &&
-                    help.Contains("      --api-key-file string    Read the Api Key from a file") &&
-                    help.Contains("      --bee                    Use bee API") &&
-                    help.Contains("      --dry                    Run in dry mode. Any action on swarm gateway is performed read-only") &&
-                    help.Contains("      --gateway-url string     Custom gateway url") &&
-                    help.Contains("  -i, --ignore-update          Ignore new versions of Etherna CLI") &&
-                    help.Contains("  --api-key, --api-key-file are mutual exclusive.") &&
-                    help.Contains("Run 'etherna COMMAND -h' or 'etherna COMMAND --help' for more information on a command."))),
-                Times.Once);
-            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Never);
+            var helpText = help.ToString();
+            Assert.Contains("Usage:  etherna [OPTIONS] COMMAND", helpText);
+            Assert.Contains("  chunk    Manage swarm chunks", helpText);
+            Assert.Contains("  -k, --api-key string         Api Key (optional)", helpText);
+            Assert.Contains("      --api-key-file string    Read the Api Key from a file", helpText);
+            Assert.Contains("      --bee                    Use bee API", helpText);
+            Assert.Contains("      --dry                    Run in dry mode. Any action on swarm gateway is performed read-only", helpText);
+            Assert.Contains("      --gateway-url string     Custom gateway url", helpText);
+            Assert.Contains("  -i, --ignore-update          Ignore new versions of Etherna CLI", helpText);
+            Assert.Contains("  --api-key, --api-key-file are mutual exclusive.", helpText);
+            Assert.Contains("Program distributed under AGPLv3 license. Copyright since 2024 by Etherna SA.", helpText);
+            Assert.Contains("You can find source code at: https://github.com/Etherna/etherna-cli", helpText);
+            Assert.Contains("Run 'etherna COMMAND -h' or 'etherna COMMAND --help' for more information on a command.", helpText);
+            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -136,16 +143,16 @@ namespace Etherna.Cli.Commands
         public async Task RunAsync_StopsOnANewRelease()
         {
             // Setup.
-            appVersionServiceMock.Setup(v => v.CheckNewVersionAsync()).ReturnsAsync(true);
+            appVersionServiceMock.Setup(v => v.CheckNewVersionAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
             string[] args = ["chunk", "create", "missing-source", "chunks"];
             var command = BuildCommand();
 
             // Action.
             //the sub command would throw: it doesn't find its source
-            await command.RunAsync(args);
+            await command.RunAsync(args, TestContext.Current.CancellationToken);
 
             // Assert.
-            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(), Times.Once);
+            appVersionServiceMock.Verify(v => v.CheckNewVersionAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Theory]
@@ -159,7 +166,7 @@ namespace Etherna.Cli.Commands
 
             // Assert.
             await AssertSubCommandRunAsync(command, args);
-            ioServiceMock.Verify(io => io.WriteLine("Etherna CLI (v1.2.3.4)"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Etherna CLI (v1.2.3.4)", false), Times.Once);
         }
 
         // Helpers.
