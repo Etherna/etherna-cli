@@ -27,7 +27,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -140,6 +142,43 @@ namespace Etherna.Cli
             // Assert.
             Assert.Contains("Usage:  etherna chunk create [OPTIONS] SOURCE OUTPUT_DIR", output.ToString());
             Assert.Equal("", error.ToString());
+        }
+
+        [Fact]
+        public async Task Main_EndsARunCanceledBySigTermWithItsExitCode()
+        {
+            // Setup.
+            Assert.SkipWhen(OperatingSystem.IsWindows(), "The signal is sent with kill");
+            //a gateway that accepts the download and never answers
+            using var gateway = new TcpListener(IPAddress.Loopback, 0);
+            gateway.Start();
+            var gatewayUrl = $"http://127.0.0.1:{((IPEndPoint)gateway.LocalEndpoint).Port}/";
+            using var tempDirectory = new TempDirectory();
+            using var process = StartProgramProcess(
+                "-i", "--gateway-url", gatewayUrl, "download", "-a", "-o", tempDirectory.DirPath, ResourceRef);
+            try
+            {
+                var errorTask = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+                var outputTask = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+                using var download = await gateway.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
+
+                // Action.
+                using var kill = Process.Start("kill", ["-TERM", process.Id.ToString(CultureInfo.InvariantCulture)]);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+                timeout.CancelAfter(TimeSpan.FromSeconds(30));
+                await process.WaitForExitAsync(timeout.Token);
+
+                // Assert.
+                Assert.Equal(143, process.ExitCode);
+                Assert.Equal("Canceled.", (await errorTask).Trim());
+                await outputTask;
+                Assert.Empty(Directory.GetFiles(tempDirectory.DirPath));
+            }
+            finally
+            {
+                if (!process.HasExited)
+                    process.Kill();
+            }
         }
 
         [Fact]
@@ -357,8 +396,8 @@ namespace Etherna.Cli
 
             // Assert.
             Assert.True(cancelKeyPress.Cancel); //the process keeps running, to end the run
-            Assert.Equal(1, exitCode);
-            ioServiceMock.Verify(io => io.WriteErrorLine("Canceled", false), Times.Once);
+            Assert.Equal(130, exitCode);
+            ioServiceMock.Verify(io => io.WriteErrorLine("Canceled.", false), Times.Once);
         }
 
         [Fact]
@@ -395,8 +434,8 @@ namespace Etherna.Cli
             var exitCode = await RunChunkCreateAsync(new ConsoleIoService(), cancellation);
 
             // Assert.
-            Assert.Equal(1, exitCode);
-            Assert.Equal("Canceled", error.ToString().Trim());
+            Assert.Equal(130, exitCode);
+            Assert.Equal("Canceled.", error.ToString().Trim());
             Assert.DoesNotContain("Exception", output.ToString());
         }
 
@@ -454,8 +493,7 @@ namespace Etherna.Cli
             // Action.
             Program.WriteRunError(
                 ioServiceMock.Object,
-                new SignInException(message, new InvalidOperationException("Error during authentication")),
-                false);
+                new SignInException(message, new InvalidOperationException("Error during authentication")));
 
             // Assert.
             //without the stack trace
@@ -480,7 +518,7 @@ namespace Etherna.Cli
             var ioServiceMock = new Mock<IIoService>();
 
             // Action.
-            Program.WriteRunError(ioServiceMock.Object, exception, false);
+            Program.WriteRunError(ioServiceMock.Object, exception);
 
             // Assert.
             ioServiceMock.Verify(
@@ -525,29 +563,36 @@ namespace Etherna.Cli
         }
 
         /// <summary>
-        /// Run the program in its own process, the only way to read the exit code it gives to the shell. It is
-        /// started from its app host, which the build copies beside the tests: the process of the tests is their
-        /// own executable, not the dotnet host
+        /// Run the program in its own process, the only way to read the exit code it gives to the shell
         /// </summary>
         private static async Task<int> RunProgramProcessAsync(params string[] args)
         {
-            using var process = new Process();
-            process.StartInfo = new ProcessStartInfo(
-                Path.ChangeExtension(typeof(Program).Assembly.Location, OperatingSystem.IsWindows() ? ".exe" : null))
-            {
-                RedirectStandardError = true,
-                RedirectStandardOutput = true
-            };
-            foreach (var arg in args)
-                process.StartInfo.ArgumentList.Add(arg);
-
-            process.Start();
+            using var process = StartProgramProcess(args);
             await Task.WhenAll(
                 process.StandardOutput.ReadToEndAsync(),
                 process.StandardError.ReadToEndAsync());
             await process.WaitForExitAsync();
 
             return process.ExitCode;
+        }
+
+        /// <summary>
+        /// Start the program in its own process, with its output and its errors redirected. It is started from its
+        /// app host, which the build copies beside the tests: the process of the tests is their own executable, not
+        /// the dotnet host
+        /// </summary>
+        private static Process StartProgramProcess(params string[] args)
+        {
+            var startInfo = new ProcessStartInfo(
+                Path.ChangeExtension(typeof(Program).Assembly.Location, OperatingSystem.IsWindows() ? ".exe" : null))
+            {
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
+            };
+            foreach (var arg in args)
+                startInfo.ArgumentList.Add(arg);
+
+            return Process.Start(startInfo) ?? throw new InvalidOperationException("The program didn't start");
         }
     }
 }

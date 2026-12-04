@@ -37,20 +37,29 @@ namespace Etherna.Cli
     {
         // Consts.
         private const int FailureExitCode = 1;
+        private const int InterruptedExitCode = 130; //128 + SIGINT, as the shell reports a process ended by Ctrl+C
         //the output is the log of the run: a line starts with the time stamp, unless its write refuses it
         private static readonly IoServiceOptions IoServiceOptions = new() { IsTimeStampAdded = true };
         private const int SuccessExitCode = 0;
+        private const int TerminatedExitCode = 143; //128 + SIGTERM, as the shell reports a process ended by it
         
         // Methods.
         public static async Task<int> Main(string[] args)
         {
-            // The first SIGTERM cancels the run, as the first Ctrl+C does: see RunAsync.
+            // The first SIGTERM cancels the run, as the first Ctrl+C does (see RunAsync), and the run it cancels ends
+            // with the exit code of a process terminated by it.
             using var cancellation = new CancellationTokenSource();
+            var isTerminated = false;
             using var sigTermRegistration = PosixSignalRegistration.Create(
                 PosixSignal.SIGTERM,
-                context => context.Cancel = CancelRun(cancellation));
+                context =>
+                {
+                    context.Cancel = CancelRun(cancellation);
+                    isTerminated |= context.Cancel;
+                });
 
-            return await RunAsync(args, new ConsoleIoService(IoServiceOptions), cancellation);
+            var exitCode = await RunAsync(args, new ConsoleIoService(IoServiceOptions), cancellation);
+            return isTerminated && exitCode == InterruptedExitCode ? TerminatedExitCode : exitCode;
         }
 
         // Internal methods.
@@ -144,7 +153,7 @@ namespace Etherna.Cli
         /// <param name="ioService">The io service of the run, which the commands and the services write through,
         /// and the errors are reported on</param>
         /// <param name="cancellation">Cancels the run, handing its token to every command</param>
-        /// <returns>The exit code of the program</returns>
+        /// <returns>The exit code of the program, the one of an interrupted process when the run is canceled</returns>
         internal static async Task<int> RunAsync(
             string[] args,
             IIoService ioService,
@@ -169,9 +178,14 @@ namespace Etherna.Cli
                 await serviceProvider.GetRequiredService<ICommandManager>().ExecuteAsync(commandLine, cancellation.Token);
                 return SuccessExitCode;
             }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+                ioService.WriteErrorLine("Canceled.", false);
+                return InterruptedExitCode;
+            }
             catch (Exception e)
             {
-                WriteRunError(ioService, e, cancellation.IsCancellationRequested);
+                WriteRunError(ioService, e);
                 return FailureExitCode;
             }
             finally
@@ -182,14 +196,12 @@ namespace Etherna.Cli
         }
 
         /// <summary>
-        /// Write the error ending the run, unstamped: the message alone of a mistake in the args, of a failed sign in,
-        /// of a canceled run and of a session over, which are meant for the user, and any other error in full, with
-        /// its stack trace
+        /// Write the error failing the run, unstamped: the message alone of a mistake in the args, of a failed sign in
+        /// and of a session over, which are meant for the user, and any other error in full, with its stack trace
         /// </summary>
         /// <param name="ioService">The io service of the run</param>
-        /// <param name="exception">The error ending the run</param>
-        /// <param name="isRunCanceled">Whether the run was canceled</param>
-        internal static void WriteRunError(IIoService ioService, Exception exception, bool isRunCanceled)
+        /// <param name="exception">The error failing the run</param>
+        internal static void WriteRunError(IIoService ioService, Exception exception)
         {
             ArgumentNullException.ThrowIfNull(ioService);
             ArgumentNullException.ThrowIfNull(exception);
@@ -198,7 +210,6 @@ namespace Etherna.Cli
             {
                 //a mistake in the args, and a failed sign in: their message is meant for the user
                 ArgumentException or SignInException => exception.Message,
-                OperationCanceledException when isRunCanceled => "Canceled",
                 //a saved session whose refresh is refused is deleted: the next command signs in again
                 _ when exception.FindSessionEnded() is not null =>
                     "The session is over: sign in again, with 'etherna login' to keep the new session",
