@@ -75,7 +75,7 @@ namespace Etherna.Cli
             var services = new ServiceCollection();
 
             // Action.
-            Program.ConfigureServices(services, ["upload", "source"]);
+            Program.ConfigureServices(services, Mock.Of<IIoService>(), ["upload", "source"]);
 
             // Assert.
             using var serviceProvider = services.BuildServiceProvider();
@@ -95,7 +95,7 @@ namespace Etherna.Cli
             var services = new ServiceCollection();
 
             // Action.
-            Program.ConfigureServices(services, args);
+            Program.ConfigureServices(services, Mock.Of<IIoService>(), args);
 
             // Assert.
             using var serviceProvider = services.BuildServiceProvider();
@@ -111,8 +111,9 @@ namespace Etherna.Cli
         {
             // Setup.
             const string signInUrl = "https://sso.etherna.io/connect/authorize?client_id=cli";
+            var ioServiceMock = new Mock<IIoService>();
             var services = new ServiceCollection();
-            Program.ConfigureServices(services, ["upload", "source"]);
+            Program.ConfigureServices(services, ioServiceMock.Object, ["upload", "source"]);
             using var serviceProvider = services.BuildServiceProvider();
             var signInUrlCallback = serviceProvider
                 .GetRequiredService<IOptions<EthernaCodeSignInServiceOptions>>()
@@ -123,8 +124,9 @@ namespace Etherna.Cli
             signInUrlCallback(signInUrl);
 
             // Assert.
-            Assert.Contains($"  {signInUrl}", error.ToString());
-            Assert.Equal("", output.ToString());
+            ioServiceMock.Verify(
+                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains($"  {signInUrl}"))),
+                Times.Once);
         }
 
         [Theory]

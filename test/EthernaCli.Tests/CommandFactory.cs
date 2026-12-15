@@ -32,9 +32,8 @@ namespace Etherna.Cli
         {
             var services = new ServiceCollection();
             configureServices?.Invoke(services);
-            services.AddCliHelper<ConsoleIoService>()
+            services.AddCliHelper(ioService)
                 .AddCommand<TCommand>();
-            services.AddSingleton(ioService); //replaces the console io service
 
             return services.BuildServiceProvider().GetRequiredService<TCommand>();
         }

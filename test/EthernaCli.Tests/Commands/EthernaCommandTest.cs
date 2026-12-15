@@ -188,11 +188,10 @@ namespace Etherna.Cli.Commands
             services.AddSingleton(appVersionServiceMock.Object);
             services.AddSingleton(chunkServiceMock.Object);
             services.AddSingleton(fileServiceMock.Object);
-            services.AddCliHelper<ConsoleIoService>()
+            services.AddCliHelper(ioServiceMock.Object)
                 .AddCommand<EthernaCommand>(etherna => etherna
                     .AddCommand<ChunkCommand>(chunk => chunk
                         .AddCommand<CreateCommand>()));
-            services.AddSingleton(ioServiceMock.Object); //replaces the console io service
 
             return services.BuildServiceProvider().GetRequiredService<EthernaCommand>();
         }
