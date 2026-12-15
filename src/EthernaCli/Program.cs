@@ -38,8 +38,13 @@ namespace Etherna.Cli
         // Consts.
         private const int FailureExitCode = 1;
         private const int InterruptedExitCode = 130; //128 + SIGINT, as the shell reports a process ended by Ctrl+C
-        //the output is the log of the run: a line starts with the time stamp, unless its write refuses it
-        private static readonly IoServiceOptions IoServiceOptions = new() { IsTimeStampAdded = true };
+        //the log of the run goes on the standard error, leaving the standard output to the data of the commands,
+        //and a line of it starts with the time stamp, unless its write refuses it
+        private static readonly IoServiceOptions IoServiceOptions = new()
+        {
+            IsLogOnStandardError = true,
+            IsTimeStampAdded = true
+        };
         private const int SuccessExitCode = 0;
         private const int TerminatedExitCode = 143; //128 + SIGTERM, as the shell reports a process ended by it
         

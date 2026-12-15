@@ -123,8 +123,8 @@ namespace Etherna.Cli
             signInUrlCallback(signInUrl);
 
             // Assert.
-            Assert.Contains($"  {signInUrl}", output.ToString());
-            Assert.Equal("", error.ToString());
+            Assert.Contains($"  {signInUrl}", error.ToString());
+            Assert.Equal("", output.ToString());
         }
 
         [Theory]
@@ -170,8 +170,12 @@ namespace Etherna.Cli
 
                 // Assert.
                 Assert.Equal(143, process.ExitCode);
-                Assert.Equal("Canceled.", (await errorTask).Trim());
-                await outputTask;
+                //the log of the run ends with the cancellation, and the download wrote no data
+                Assert.EndsWith(
+                    "\nCanceled.",
+                    (await errorTask).ReplaceLineEndings("\n").TrimEnd(),
+                    StringComparison.Ordinal);
+                Assert.Equal("", await outputTask);
                 Assert.Empty(Directory.GetFiles(tempDirectory.DirPath));
             }
             finally
@@ -339,7 +343,9 @@ namespace Etherna.Cli
 
             // Assert.
             Assert.Equal(0, exitCode);
-            var lines = output.ToString().ReplaceLineEndings("\n").Split('\n');
+            //the log is on the standard error: the command writes no data on the standard output
+            Assert.Equal("", output.ToString());
+            var lines = error.ToString().ReplaceLineEndings("\n").Split('\n');
             Assert.StartsWith("Etherna CLI (v", lines[0], StringComparison.Ordinal);
             Assert.Equal("", lines[1]);
             Assert.Matches(@"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] Created \d+ chunks$", lines[2]);
@@ -358,12 +364,13 @@ namespace Etherna.Cli
 
             // Assert.
             Assert.Equal(1, exitCode);
-            Assert.StartsWith(
-                "System.IO.FileNotFoundException: Source path does not exist",
-                error.ToString(),
+            //after the log of the run, on a line of its own that no time stamp starts
+            Assert.Contains(
+                "\nSystem.IO.FileNotFoundException: Source path does not exist",
+                error.ToString().ReplaceLineEndings("\n"),
                 StringComparison.Ordinal);
             Assert.Contains("   at ", error.ToString());
-            Assert.DoesNotContain("Exception", output.ToString());
+            Assert.Equal("", output.ToString());
         }
 
         [Theory]

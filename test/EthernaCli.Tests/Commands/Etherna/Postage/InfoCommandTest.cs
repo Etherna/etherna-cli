@@ -49,13 +49,13 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             "my-label",
             TimeSpan.FromDays(30),
             12);
-        private readonly List<string?> writtenLines = [];
+        private readonly List<string?> writtenData = [];
 
         // Constructor.
         public InfoCommandTest()
         {
-            ioServiceMock.Setup(io => io.WriteLine(It.IsAny<string?>(), false))
-                .Callback<string?, bool>((line, _) => writtenLines.Add(line));
+            ioServiceMock.Setup(io => io.WriteDataLine(It.IsAny<string?>()))
+                .Callback<string?>(writtenData.Add);
         }
 
         // Tests.
@@ -81,7 +81,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             await command.RunAsync([BatchIdString], TestContext.Current.CancellationToken);
 
             // Assert.
-            using var json = JsonDocument.Parse(Assert.Single(writtenLines, l => l is not null && l.StartsWith('{'))!);
+            //the json is all the data of the command
+            using var json = JsonDocument.Parse(Assert.Single(writtenData)!);
             var root = json.RootElement;
             Assert.Equal(BatchIdString, root.GetProperty("Id").GetString());
             Assert.Equal("414720000", root.GetProperty("Amount").GetString());
@@ -112,7 +113,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             await command.RunAsync([BatchIdString], TestContext.Current.CancellationToken);
 
             // Assert.
-            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found.", false), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found."), Times.Once);
+            Assert.Empty(writtenData);
         }
 
         [Fact]
@@ -126,7 +128,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             await command.RunAsync([BatchIdString], TestContext.Current.CancellationToken);
 
             // Assert.
-            Assert.Single(writtenLines, l => l is not null && l.StartsWith('{'));
+            Assert.Single(writtenData);
             ioServiceMock.Verify(
                 io => io.WriteErrorLine(It.Is<string>(e => e.Contains("owner node unreachable"))),
                 Times.Once);
@@ -145,7 +147,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             // Assert.
             var exception = await Assert.ThrowsAnyAsync<SwarmSdkApiException>(() => command.RunAsync([BatchIdString], TestContext.Current.CancellationToken));
             Assert.Equal(500, exception.StatusCode);
-            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found.", false), Times.Never);
+            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found."), Times.Never);
         }
 
         [Fact]
@@ -159,7 +161,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
 
             // Assert.
             await Assert.ThrowsAsync<HttpRequestException>(() => command.RunAsync([BatchIdString], TestContext.Current.CancellationToken));
-            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found.", false), Times.Never);
+            ioServiceMock.Verify(io => io.WriteLine("Postage batch not found."), Times.Never);
         }
 
         [Fact]

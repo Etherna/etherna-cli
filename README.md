@@ -42,6 +42,16 @@ Run 'etherna -h' or 'etherna --help' to print help.
 Run 'etherna COMMAND -h' or 'etherna COMMAND --help' for more information on a command.
 ```
 
+### Log and data
+`etherna` writes its log on the standard error, and leaves the standard output to the data: the help, the
+postage batch of `postage info` and the lists of `resource list`. The log of a run is kept in a file with
+`2>`, and the data with `>`:
+
+```
+etherna upload my-file.txt 2> upload.log
+etherna postage info <batch-id> > batch.json
+```
+
 ## Issue reports
 If you've discovered a bug, or have an idea for a new feature, please report it to our issue manager based on Jira https://etherna.atlassian.net/projects/ECLI.
 

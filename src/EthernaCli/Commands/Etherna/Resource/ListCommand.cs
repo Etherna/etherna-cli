@@ -41,18 +41,18 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // List pinned resources.
             var pinnedResources = await gatewayService.GetAllPinsAsync(cancellationToken: cancellationToken);
-            IoService.WriteLine($"Pinned resources: {pinnedResources.Length}", false);
+            IoService.WriteDataLine($"Pinned resources: {pinnedResources.Length}");
             foreach (var reference in pinnedResources)
-                IoService.WriteLine($"  {reference}", false);
+                IoService.WriteDataLine($"  {reference}");
 
             // List resources with funded traffic. Only the Etherna Gateway keeps them, a Bee node doesn't.
             if (!gatewayService.IsResourceDownloadFundingSupported)
                 return;
 
             var trafficFundedResources = await gatewayService.GetDownloadFundedResourcesAsync(cancellationToken);
-            IoService.WriteLine($"Resources with funded traffic: {trafficFundedResources.Length}", false);
+            IoService.WriteDataLine($"Resources with funded traffic: {trafficFundedResources.Length}");
             foreach (var reference in trafficFundedResources)
-                IoService.WriteLine($"  {reference}", false);
+                IoService.WriteDataLine($"  {reference}");
         }
     }
 }

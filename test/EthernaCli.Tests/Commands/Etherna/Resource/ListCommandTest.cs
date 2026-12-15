@@ -79,9 +79,9 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             await command.RunAsync([], TestContext.Current.CancellationToken);
 
             // Assert.
-            ioServiceMock.Verify(io => io.WriteLine("Pinned resources: 2", false), Times.Once);
+            ioServiceMock.Verify(io => io.WriteDataLine("Pinned resources: 2"), Times.Once);
             ioServiceMock.Verify(
-                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("funded traffic")), false),
+                io => io.WriteDataLine(It.Is<string?>(l => l != null && l.Contains("funded traffic"))),
                 Times.Never);
         }
 
@@ -99,11 +99,11 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             ioServiceMock.Verify(
                 io => io.WriteData(It.Is<string?>(o => o != null && o.Contains("Usage:")), It.IsAny<Color>()),
                 Times.Never);
-            ioServiceMock.Verify(io => io.WriteLine("Pinned resources: 2", false), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine($"  {FirstPinnedReference}", false), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine($"  {SecondPinnedReference}", false), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine("Resources with funded traffic: 1", false), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine($"  {TrafficFundedReference}", false), Times.Once);
+            ioServiceMock.Verify(io => io.WriteDataLine("Pinned resources: 2"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteDataLine($"  {FirstPinnedReference}"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteDataLine($"  {SecondPinnedReference}"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteDataLine("Resources with funded traffic: 1"), Times.Once);
+            ioServiceMock.Verify(io => io.WriteDataLine($"  {TrafficFundedReference}"), Times.Once);
         }
 
         [Fact]
