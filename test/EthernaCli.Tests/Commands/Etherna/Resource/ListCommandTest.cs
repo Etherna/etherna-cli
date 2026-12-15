@@ -14,13 +14,13 @@
 
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Services;
-using Etherna.Sdk.Users.Gateway.Clients;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk;
 using Etherna.SwarmSdk.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using System;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -32,25 +32,23 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         // Consts.
         private const string FirstPinnedReference = "1111111111111111111111111111111111111111111111111111111111111111";
         private const string SecondPinnedReference = "2222222222222222222222222222222222222222222222222222222222222222";
-        private const string TrafficFundedHash = "3333333333333333333333333333333333333333333333333333333333333333";
+        private const string TrafficFundedReference = "3333333333333333333333333333333333333333333333333333333333333333";
 
         // Fields.
         private readonly Mock<IAuthenticationService> authServiceMock = new();
-        private readonly Mock<IEthernaUserGatewayClient> ethernaGatewayClientMock = new();
         private readonly Mock<IGatewayService> gatewayServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
-        private readonly Mock<ISwarmClient> swarmClientMock = new();
 
         // Constructor.
         public ListCommandTest()
         {
-            ethernaGatewayClientMock
-                .Setup(c => c.GetDownloadFundedResourcesByUserAsync(It.IsAny<CancellationToken>()))
-                .ReturnsAsync([new SwarmHash(TrafficFundedHash)]);
             gatewayServiceMock
                 .Setup(g => g.GetAllPinsAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync([new SwarmReference(FirstPinnedReference), new SwarmReference(SecondPinnedReference)]);
-            swarmClientMock.SetupGet(c => c.ApiCompatibility).Returns(SwarmClients.Beehive);
+            gatewayServiceMock
+                .Setup(g => g.GetDownloadFundedResourcesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync([new SwarmReference(TrafficFundedReference)]);
+            gatewayServiceMock.SetupGet(g => g.IsResourceDownloadFundingSupported).Returns(true);
         }
 
         // Tests.
@@ -69,8 +67,12 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         public async Task RunAsync_ListsOnlyThePinnedResourcesOfABeeNode()
         {
             // Setup.
-            swarmClientMock.SetupGet(c => c.ApiCompatibility).Returns(SwarmClients.Bee);
-            var command = BuildCommand();
+            //a Bee node keeps no resource with funded traffic, and the gateway service throws when asked for them
+            var gatewayService = FakeNode.BuildGatewayService(
+                SwarmClients.Bee,
+                HttpStatusCode.OK,
+                $$"""{"references":["{{FirstPinnedReference}}","{{SecondPinnedReference}}"]}""");
+            var command = BuildCommand(gatewayService);
 
             // Action.
             await command.RunAsync([], TestContext.Current.CancellationToken);
@@ -79,9 +81,6 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             ioServiceMock.Verify(io => io.WriteLine("Pinned resources: 2", false), Times.Once);
             ioServiceMock.Verify(
                 io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains("funded traffic")), false),
-                Times.Never);
-            ethernaGatewayClientMock.Verify(
-                c => c.GetDownloadFundedResourcesByUserAsync(It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
@@ -101,7 +100,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
             ioServiceMock.Verify(io => io.WriteLine($"  {FirstPinnedReference}", false), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine($"  {SecondPinnedReference}", false), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine("Resources with funded traffic: 1", false), Times.Once);
-            ioServiceMock.Verify(io => io.WriteLine($"  {TrafficFundedHash}", false), Times.Once);
+            ioServiceMock.Verify(io => io.WriteLine($"  {TrafficFundedReference}", false), Times.Once);
         }
 
         [Fact]
@@ -129,13 +128,13 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         }
 
         // Helpers.
-        private ListCommand BuildCommand() =>
+        private ListCommand BuildCommand() => BuildCommand(gatewayServiceMock.Object);
+
+        private ListCommand BuildCommand(IGatewayService gatewayService) =>
             CommandFactory.Create<ListCommand>(ioServiceMock.Object, services =>
             {
                 services.AddSingleton(authServiceMock.Object);
-                services.AddSingleton(ethernaGatewayClientMock.Object);
-                services.AddSingleton(gatewayServiceMock.Object);
-                services.AddSingleton(swarmClientMock.Object);
+                services.AddSingleton(gatewayService);
             });
     }
 }

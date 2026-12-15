@@ -14,11 +14,8 @@
 
 using Etherna.CliHelper.Commands.Models;
 using Etherna.Cli.Services;
-using Etherna.Sdk.Users.Gateway.Clients;
 using Etherna.Sdk.Users.Gateway.Services;
-using Etherna.SwarmSdk;
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -27,9 +24,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
     [CommandDescription("List resources", PrintHelpWithNoArgs = false)]
     internal sealed class ListCommand(
         IAuthenticationService authService,
-        IEthernaUserGatewayClient ethernaGatewayClient,
-        IGatewayService gatewayService,
-        ISwarmClient swarmClient)
+        IGatewayService gatewayService)
         : CommandBase
     {
         // Methods.
@@ -51,13 +46,13 @@ namespace Etherna.Cli.Commands.Etherna.Resource
                 IoService.WriteLine($"  {reference}", false);
 
             // List resources with funded traffic. Only the Etherna Gateway keeps them, a Bee node doesn't.
-            if (swarmClient.ApiCompatibility == SwarmClients.Bee)
+            if (!gatewayService.IsResourceDownloadFundingSupported)
                 return;
 
-            var trafficFundedResources = (await ethernaGatewayClient.GetDownloadFundedResourcesByUserAsync(cancellationToken)).ToArray();
+            var trafficFundedResources = await gatewayService.GetDownloadFundedResourcesAsync(cancellationToken);
             IoService.WriteLine($"Resources with funded traffic: {trafficFundedResources.Length}", false);
-            foreach (var hash in trafficFundedResources)
-                IoService.WriteLine($"  {hash}", false);
+            foreach (var reference in trafficFundedResources)
+                IoService.WriteLine($"  {reference}", false);
         }
     }
 }
