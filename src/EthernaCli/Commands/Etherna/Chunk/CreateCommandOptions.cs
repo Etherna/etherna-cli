@@ -19,6 +19,6 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
     internal sealed class CreateCommandOptions : CommandOptionsBase
     {
         // Options.
-        public CommandOption<string> IndexFilename { get; } = new(null, "--index-filename", "Index file name in root directory");
+        public CommandOption<string> IndexFilename { get; } = new(null, "--index-filename", "Index file name in root directory") { ArgNames = ["name"] };
     }
 }

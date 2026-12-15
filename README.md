@@ -25,12 +25,12 @@ Commands:
   upload      Upload files and directories to Swarm
 
 Options:
-  -k, --api-key string         Api Key (optional)
-      --api-key-file string    Read the Api Key from a file
-      --bee                    Use bee API
-      --dry                    Run in dry mode. Any action on swarm gateway is performed read-only
-      --gateway-url string     Custom gateway url
-  -i, --ignore-update          Ignore new versions of Etherna CLI
+  -k, --api-key key          Api Key (optional)
+      --api-key-file path    Read the Api Key from a file
+      --bee                  Use bee API
+      --dry                  Run in dry mode. Any action on swarm gateway is performed read-only
+      --gateway-url url      Custom gateway url
+  -i, --ignore-update        Ignore new versions of Etherna CLI
 
 Option requirements:
   --api-key, --api-key-file are mutual exclusive.

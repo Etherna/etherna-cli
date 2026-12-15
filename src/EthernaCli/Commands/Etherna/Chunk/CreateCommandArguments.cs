@@ -19,7 +19,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
     internal sealed class CreateCommandArguments : CommandArgumentsBase
     {
         // Arguments.
-        public CommandArgument<string> Source { get; } = new("SOURCE", "File or directory to create the chunks from");
-        public CommandArgument<string> OutputDir { get; } = new("OUTPUT_DIR", "Directory where to save the chunks");
+        public CommandArgument<string> Source { get; } = new("SOURCE", "File or directory to create the chunks from") { ValueName = "path" };
+        public CommandArgument<string> OutputDir { get; } = new("OUTPUT_DIR", "Directory where to save the chunks") { ValueName = "path" };
     }
 }

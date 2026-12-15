@@ -97,10 +97,10 @@ namespace Etherna.Cli.Commands.Etherna.Postage
         }
 
         [Theory]
-        [InlineData("'a-lot' is not a valid int64 for -a.", "-a", "a-lot", "-d", "20")]
-        [InlineData("'1.5' is not a valid int64 for -a.", "-a", "1.5", "-d", "20")]
-        [InlineData("'deep' is not a valid int32 for -d.", "-a", "414720000", "-d", "deep")]
-        [InlineData("'one-year' is not a valid int32 for -t.", "-t", "one-year", "-d", "20")]
+        [InlineData("'a-lot' is not valid for -a plur.", "-a", "a-lot", "-d", "20")]
+        [InlineData("'1.5' is not valid for -a plur.", "-a", "1.5", "-d", "20")]
+        [InlineData("'deep' is not valid for -d number.", "-a", "414720000", "-d", "deep")]
+        [InlineData("'one-year' is not valid for -t days.", "-t", "one-year", "-d", "20")]
         public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string expectedMessage, params string[] args)
         {
             // Setup.

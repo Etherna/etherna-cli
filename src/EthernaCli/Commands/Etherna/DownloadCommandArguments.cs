@@ -20,6 +20,6 @@ namespace Etherna.Cli.Commands.Etherna
     internal sealed class DownloadCommandArguments : CommandArgumentsBase
     {
         // Arguments.
-        public CommandArgument<SwarmAddress> Resource { get; } = new("RESOURCE", "Swarm address of the resource to download");
+        public CommandArgument<SwarmAddress> Resource { get; } = new("RESOURCE", "Swarm address of the resource to download") { ValueName = "address" };
     }
 }

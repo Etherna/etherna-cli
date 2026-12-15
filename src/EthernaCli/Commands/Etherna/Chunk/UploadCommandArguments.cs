@@ -19,6 +19,6 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
     internal sealed class UploadCommandArguments : CommandArgumentsBase
     {
         // Arguments.
-        public CommandArgument<string> ChunkDir { get; } = new("CHUNK_DIR", "Directory with the chunks to upload");
+        public CommandArgument<string> ChunkDir { get; } = new("CHUNK_DIR", "Directory with the chunks to upload") { ValueName = "path" };
     }
 }

@@ -108,7 +108,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             // Assert.
             var exception = Assert.Throws<ArgumentException>(
                 () => options.ParseArgs(["-t", ttl]));
-            Assert.Equal($"'{ttl}' is not a valid int32 for -t.", exception.Message);
+            Assert.Equal($"'{ttl}' is not valid for -t days.", exception.Message);
         }
 
         [Theory]

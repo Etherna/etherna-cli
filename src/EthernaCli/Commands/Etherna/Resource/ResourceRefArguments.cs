@@ -23,6 +23,6 @@ namespace Etherna.Cli.Commands.Etherna.Resource
     internal sealed class ResourceRefArguments : CommandArgumentsBase
     {
         // Arguments.
-        public CommandArgument<SwarmReference> ResourceRef { get; } = new("RESOURCE_REF", "Swarm reference of the resource");
+        public CommandArgument<SwarmReference> ResourceRef { get; } = new("RESOURCE_REF", "Swarm reference of the resource") { ValueName = "reference" };
     }
 }

@@ -22,10 +22,10 @@ namespace Etherna.Cli.Commands.Etherna.Postage
     internal sealed class CreateCommandOptions : CommandOptionsBase
     {
         // Options.
-        public CommandOption<long> AmountPlur { get; } = new("-a", "--amount", "Specify the amount to use");
-        public CommandOption<int> Depth { get; } = new("-d", "--depth", "Specify the postage batch depth");
-        public CommandOption<string> Label { get; } = new("-l", "--label", "Set a custom postage batch label");
-        public CommandOption<int> TtlDays { get; } = new("-t", "--ttl", "Specify the time to live to obtain in days");
+        public CommandOption<long> AmountPlur { get; } = new("-a", "--amount", "Specify the amount to use") { ArgNames = ["plur"] };
+        public CommandOption<int> Depth { get; } = new("-d", "--depth", "Specify the postage batch depth") { ArgNames = ["number"] };
+        public CommandOption<string> Label { get; } = new("-l", "--label", "Set a custom postage batch label") { ArgNames = ["text"] };
+        public CommandOption<int> TtlDays { get; } = new("-t", "--ttl", "Specify the time to live to obtain in days") { ArgNames = ["days"] };
 
         // Requirements.
         public override IEnumerable<OptionRequirementBase> Requirements =>

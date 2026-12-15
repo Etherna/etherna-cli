@@ -170,7 +170,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
 
             // Assert.
             var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-batch-id"], TestContext.Current.CancellationToken));
-            Assert.Equal("info: 'not-a-batch-id' is not a valid postagebatchid for POSTAGE_ID.", exception.Message);
+            Assert.Equal("info: 'not-a-batch-id' is not valid for POSTAGE_ID batch-id.", exception.Message);
             gatewayServiceMock.VerifyNoOtherCalls();
         }
 

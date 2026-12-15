@@ -100,11 +100,11 @@ namespace Etherna.Cli.Commands
         public async Task RunAsync_PrintsTheHelpWithItsCommandsAndOptions(params string[] args)
         {
             // Setup.
-            //the help is written in pieces, never stamped, its headers and its names in their colors
+            //the help is written in pieces, as data of the program, its headers and its names in their colors
             var help = new StringBuilder();
-            ioServiceMock.Setup(io => io.Write(It.IsAny<string?>(), false))
-                .Callback<string?, bool>((value, _) => help.Append(value));
-            ioServiceMock.Setup(io => io.Write(It.IsAny<string?>(), It.IsAny<Color>()))
+            ioServiceMock.Setup(io => io.WriteData(It.IsAny<string?>()))
+                .Callback<string?>(value => help.Append(value));
+            ioServiceMock.Setup(io => io.WriteData(It.IsAny<string?>(), It.IsAny<Color>()))
                 .Callback<string?, Color>((value, _) => help.Append(value));
             var command = BuildCommand();
 
@@ -115,12 +115,12 @@ namespace Etherna.Cli.Commands
             var helpText = help.ToString();
             Assert.Contains("Usage:  etherna [OPTIONS] COMMAND", helpText);
             Assert.Contains("  chunk    Manage swarm chunks", helpText);
-            Assert.Contains("  -k, --api-key string         Api Key (optional)", helpText);
-            Assert.Contains("      --api-key-file string    Read the Api Key from a file", helpText);
-            Assert.Contains("      --bee                    Use bee API", helpText);
-            Assert.Contains("      --dry                    Run in dry mode. Any action on swarm gateway is performed read-only", helpText);
-            Assert.Contains("      --gateway-url string     Custom gateway url", helpText);
-            Assert.Contains("  -i, --ignore-update          Ignore new versions of Etherna CLI", helpText);
+            Assert.Contains("  -k, --api-key key          Api Key (optional)", helpText);
+            Assert.Contains("      --api-key-file path    Read the Api Key from a file", helpText);
+            Assert.Contains("      --bee                  Use bee API", helpText);
+            Assert.Contains("      --dry                  Run in dry mode. Any action on swarm gateway is performed read-only", helpText);
+            Assert.Contains("      --gateway-url url      Custom gateway url", helpText);
+            Assert.Contains("  -i, --ignore-update        Ignore new versions of Etherna CLI", helpText);
             Assert.Contains("  --api-key, --api-key-file are mutual exclusive.", helpText);
             Assert.Contains("Program distributed under AGPLv3 license. Copyright since 2024 by Etherna SA.", helpText);
             Assert.Contains("You can find source code at: https://github.com/Etherna/etherna-cli", helpText);

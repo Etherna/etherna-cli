@@ -20,6 +20,7 @@ using Etherna.SwarmSdk.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using System;
+using System.Drawing;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -95,7 +96,9 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // Assert.
             //a command without args is executed, it doesn't print its help
-            ioServiceMock.Verify(io => io.Write(It.Is<string?>(o => o != null && o.Contains("Usage:"))), Times.Never);
+            ioServiceMock.Verify(
+                io => io.WriteData(It.Is<string?>(o => o != null && o.Contains("Usage:")), It.IsAny<Color>()),
+                Times.Never);
             ioServiceMock.Verify(io => io.WriteLine("Pinned resources: 2", false), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine($"  {FirstPinnedReference}", false), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine($"  {SecondPinnedReference}", false), Times.Once);

@@ -115,7 +115,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // Assert.
             var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"], TestContext.Current.CancellationToken));
-            Assert.Equal("unpin: 'not-a-reference' is not a valid swarmreference for RESOURCE_REF.", exception.Message);
+            Assert.Equal("unpin: 'not-a-reference' is not valid for RESOURCE_REF reference.", exception.Message);
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 

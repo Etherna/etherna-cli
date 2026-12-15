@@ -22,11 +22,11 @@ namespace Etherna.Cli.Commands
     internal sealed class EthernaCommandOptions : CommandOptionsBase
     {
         // Options.
-        public CommandOption<string> ApiKey { get; } = new("-k", "--api-key", "Api Key (optional)");
-        public CommandOption<string> ApiKeyFilePath { get; } = new(null, "--api-key-file", "Read the Api Key from a file");
+        public CommandOption<string> ApiKey { get; } = new("-k", "--api-key", "Api Key (optional)") { ArgNames = ["key"] };
+        public CommandOption<string> ApiKeyFilePath { get; } = new(null, "--api-key-file", "Read the Api Key from a file") { ArgNames = ["path"] };
         public CommandOption UseBeeApi { get; } = new(null, "--bee", "Use bee API");
         public CommandOption IsDryRun { get; } = new(null, "--dry", "Run in dry mode. Any action on swarm gateway is performed read-only");
-        public CommandConvertedOption<string> CustomGatewayUrl { get; } = new(null, "--gateway-url", "Custom gateway url", ConvertGatewayUrl);
+        public CommandConvertedOption<string> CustomGatewayUrl { get; } = new(null, "--gateway-url", "Custom gateway url", ConvertGatewayUrl) { ArgNames = ["url"] };
         public CommandOption IgnoreUpdate { get; } = new("-i", "--ignore-update", "Ignore new versions of Etherna CLI");
 
         // Requirements.

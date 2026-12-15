@@ -20,6 +20,6 @@ namespace Etherna.Cli.Commands.Etherna.Postage
     internal sealed class InfoCommandArguments : CommandArgumentsBase
     {
         // Arguments.
-        public CommandArgument<PostageBatchId> PostageId { get; } = new("POSTAGE_ID", "Id of the postage batch");
+        public CommandArgument<PostageBatchId> PostageId { get; } = new("POSTAGE_ID", "Id of the postage batch") { ValueName = "batch-id" };
     }
 }

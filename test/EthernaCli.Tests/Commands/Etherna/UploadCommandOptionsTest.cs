@@ -166,15 +166,15 @@ namespace Etherna.Cli.Commands.Etherna
         }
 
         [Theory]
-        [InlineData("-c", "many", "uint16")]
-        [InlineData("-c", "-1", "uint16")]
-        [InlineData("-c", "65536", "uint16")]
-        [InlineData("--postage", "not-a-batch-id", "postagebatchid")]
-        [InlineData("-r", "extreme", "redundancylevel")]
-        [InlineData("-r", "5", "redundancylevel")]
-        [InlineData("-t", "one-year", "int32")]
-        [InlineData("-t", "1.5", "int32")]
-        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string option, string value, string typeName)
+        [InlineData("-c", "many", "level")]
+        [InlineData("-c", "-1", "level")]
+        [InlineData("-c", "65536", "level")]
+        [InlineData("--postage", "not-a-batch-id", "batch-id")]
+        [InlineData("-r", "extreme", "level")]
+        [InlineData("-r", "5", "level")]
+        [InlineData("-t", "one-year", "days")]
+        [InlineData("-t", "1.5", "days")]
+        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string option, string value, string argName)
         {
             // Setup.
             var options = new UploadCommandOptions();
@@ -182,7 +182,7 @@ namespace Etherna.Cli.Commands.Etherna
             // Assert.
             var exception = Assert.Throws<ArgumentException>(
                 () => options.ParseArgs([option, value]));
-            Assert.Equal($"'{value}' is not a valid {typeName} for {option}.", exception.Message);
+            Assert.Equal($"'{value}' is not valid for {option} {argName}.", exception.Message);
         }
 
         [Theory]
