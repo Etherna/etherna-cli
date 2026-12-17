@@ -111,9 +111,9 @@ namespace Etherna.Cli.Services
                     var validSelection = false;
                     while (!validSelection)
                     {
-                        ioService.WriteLine("Confirm the batch purchase? Y to confirm, N to deny [Y|n]");
-
-                        switch (ioService.ReadKey(cancellationToken))
+                        switch (ioService.ReadKey(
+                            "Confirm the batch purchase? Y to confirm, N to deny [Y|n]",
+                            cancellationToken))
                         {
                             case { Key: ConsoleKey.Y }:
                             case { Key: ConsoleKey.Enter }:

@@ -14,11 +14,8 @@
 
 using Etherna.CliHelper.Commands.Models;
 using Etherna.Cli.Services;
-using Etherna.Sdk.Users.Gateway.Clients;
 using Etherna.Sdk.Users.Gateway.Services;
-using Etherna.SwarmSdk;
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -27,9 +24,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
     [CommandDescription("List resources", PrintHelpWithNoArgs = false)]
     internal sealed class ListCommand(
         IAuthenticationService authService,
-        IEthernaUserGatewayClient ethernaGatewayClient,
-        IGatewayService gatewayService,
-        ISwarmClient swarmClient)
+        IGatewayService gatewayService)
         : CommandBase
     {
         // Methods.
@@ -46,18 +41,18 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // List pinned resources.
             var pinnedResources = await gatewayService.GetAllPinsAsync(cancellationToken: cancellationToken);
-            IoService.WriteLine($"Pinned resources: {pinnedResources.Length}", false);
+            IoService.WriteDataLine($"Pinned resources: {pinnedResources.Length}");
             foreach (var reference in pinnedResources)
-                IoService.WriteLine($"  {reference}", false);
+                IoService.WriteDataLine($"  {reference}");
 
             // List resources with funded traffic. Only the Etherna Gateway keeps them, a Bee node doesn't.
-            if (swarmClient.ApiCompatibility == SwarmClients.Bee)
+            if (!gatewayService.IsResourceDownloadFundingSupported)
                 return;
 
-            var trafficFundedResources = (await ethernaGatewayClient.GetDownloadFundedResourcesByUserAsync(cancellationToken)).ToArray();
-            IoService.WriteLine($"Resources with funded traffic: {trafficFundedResources.Length}", false);
-            foreach (var hash in trafficFundedResources)
-                IoService.WriteLine($"  {hash}", false);
+            var trafficFundedResources = await gatewayService.GetDownloadFundedResourcesAsync(cancellationToken);
+            IoService.WriteDataLine($"Resources with funded traffic: {trafficFundedResources.Length}");
+            foreach (var reference in trafficFundedResources)
+                IoService.WriteDataLine($"  {reference}");
         }
     }
 }

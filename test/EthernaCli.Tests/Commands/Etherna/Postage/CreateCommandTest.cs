@@ -13,12 +13,16 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Services;
+using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -37,6 +41,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
         private readonly BzzValue chainPrice = BzzValue.FromPlurString("24000");
         private readonly Mock<IGatewayService> gatewayServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
+        private readonly List<CommandResult> reportedResults = [];
+        private readonly Mock<IResultReporterService> resultReporterServiceMock = new();
 
         // Constructor.
         public CreateCommandTest()
@@ -67,6 +73,9 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             gatewayServiceMock
                 .Setup(g => g.GetChainStateAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ChainState(1000, 1000, chainPrice, BzzValue.FromPlurString("1000000"), 17280));
+            resultReporterServiceMock
+                .Setup(r => r.ReportResultAsync(It.IsAny<CommandResult>()))
+                .Callback<CommandResult>(reportedResults.Add);
         }
 
         // Tests.
@@ -150,6 +159,76 @@ namespace Etherna.Cli.Commands.Etherna.Postage
         }
 
         [Fact]
+        public async Task RunAsync_ReportsABatchBoughtThatFailsToBecomeUsable()
+        {
+            // Setup.
+            gatewayServiceMock
+                .Setup(g => g.BuyPostageBatchAsync(
+                    It.IsAny<BzzValue>(),
+                    It.IsAny<int>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<bool?>(),
+                    It.IsAny<ulong?>(),
+                    It.IsAny<XDaiValue?>(),
+                    It.IsAny<Action?>(),
+                    It.IsAny<Action<PostageBatchId>?>(),
+                    It.IsAny<Action?>(),
+                    It.IsAny<Action?>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback((BzzValue _, int _, string? _, bool? _, ulong? _, XDaiValue? _,
+                    Action? _, Action<PostageBatchId>? onBatchCreated,
+                    Action? _, Action? _, CancellationToken _) => onBatchCreated?.Invoke(batchId))
+                .ThrowsAsync(new HttpRequestException("gateway unavailable"));
+            var command = BuildCommand();
+
+            // Assert.
+            var exception = await Assert.ThrowsAsync<HttpRequestException>(
+                () => command.RunAsync(["-a", "414720000", "-d", "20"], TestContext.Current.CancellationToken));
+            var reportedResult = Assert.Single(reportedResults);
+            Assert.Equal(CommandResultOutcome.Failed, reportedResult.Outcome);
+            Assert.Same(exception, reportedResult.Exception);
+
+            //the batch is paid: its id is not lost
+            Assert.Equal(batchId, reportedResult.PostageBatchId);
+        }
+
+        [Fact]
+        public async Task RunAsync_ReportsAPurchaseThatFails()
+        {
+            // Setup.
+            gatewayServiceMock
+                .Setup(g => g.GetChainStateAsync(It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new HttpRequestException("gateway unavailable"));
+            var command = BuildCommand();
+
+            // Assert.
+            var exception = await Assert.ThrowsAsync<HttpRequestException>(
+                () => command.RunAsync(["-t", "30", "-d", "20"], TestContext.Current.CancellationToken));
+            var reportedResult = Assert.Single(reportedResults);
+            Assert.Equal(CommandResultOutcome.Failed, reportedResult.Outcome);
+            Assert.Same(exception, reportedResult.Exception);
+            Assert.Null(reportedResult.PostageBatchId);
+        }
+
+        [Fact]
+        public async Task RunAsync_ReportsTheBatchCreated()
+        {
+            // Setup.
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync(["-a", "414720000", "-d", "20"], TestContext.Current.CancellationToken);
+
+            // Assert.
+            var reportedResult = Assert.Single(reportedResults);
+            Assert.Equal(CommandResultOutcome.Created, reportedResult.Outcome);
+            Assert.Null(reportedResult.Exception);
+            Assert.Equal(batchId, reportedResult.PostageBatchId);
+            Assert.Null(reportedResult.Reference);
+            Assert.Null(reportedResult.Source);
+        }
+
+        [Fact]
         public async Task RunAsync_SignsInTheUser()
         {
             // Setup.
@@ -160,6 +239,23 @@ namespace Etherna.Cli.Commands.Etherna.Postage
 
             // Assert.
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_StartsTheReportBeforeAnythingElse()
+        {
+            // Setup.
+            //the output of the results can't be written: no batch is bought for a run without results
+            resultReporterServiceMock
+                .Setup(r => r.StartReportAsync())
+                .ThrowsAsync(new DirectoryNotFoundException("no such directory"));
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAsync<DirectoryNotFoundException>(
+                () => command.RunAsync(["-a", "414720000", "-d", "20"], TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
+            gatewayServiceMock.VerifyNoOtherCalls();
         }
 
         [Fact]
@@ -180,6 +276,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             {
                 services.AddSingleton(authServiceMock.Object);
                 services.AddSingleton(gatewayServiceMock.Object);
+                services.AddSingleton(resultReporterServiceMock.Object);
             });
 
         private void VerifyBoughtBatch(BzzValue amount, int depth, string? label) =>

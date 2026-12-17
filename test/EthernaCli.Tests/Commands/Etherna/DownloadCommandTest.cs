@@ -239,7 +239,7 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Assert.
             var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"], TestContext.Current.CancellationToken));
-            Assert.Equal("download: 'not-a-reference' is not a valid swarmaddress for RESOURCE.", exception.Message);
+            Assert.Equal("download: 'not-a-reference' is not valid for RESOURCE address.", exception.Message);
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 

@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
+using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
 using Etherna.SwarmSdk.Hashing;
 using Etherna.SwarmSdk.Services;
@@ -27,7 +28,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
     [CommandDescription("Create swarm chunks from a file or directory, and save locally")]
     internal sealed class CreateCommand(
         IChunkService chunkService,
-        IFileService fileService)
+        IFileService fileService,
+        IResultReporterService resultReporterService)
         : CommandBase<CreateCommandArguments, CreateCommandOptions>
     {
         // Methods.
@@ -37,39 +39,52 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
 
             var sourcePath = Arguments.Source.Value!;
             var outputDirPath = Arguments.OutputDir.Value!;
+
+            // Start the report of the results, before anything can fail.
+            await resultReporterService.StartReportAsync();
             
             // Create chunks.
             UploadEvaluationResult result;
-            if (File.Exists(sourcePath)) //is a file
+            try
             {
-                var fileName = Path.GetFileName(sourcePath);
-                var mimeType = fileService.GetMimeType(sourcePath);
-                using var stream = File.OpenRead(sourcePath);
-                result = await chunkService.UploadSingleFileAsync(
-                    stream,
-                    mimeType,
-                    fileName,
-                    new Hasher(),
-                    chunkStore: new LocalDirectoryChunkStore(outputDirPath, true),
-                    cancellationToken: cancellationToken);
+                if (File.Exists(sourcePath)) //is a file
+                {
+                    var fileName = Path.GetFileName(sourcePath);
+                    var mimeType = fileService.GetMimeType(sourcePath);
+                    await using var stream = File.OpenRead(sourcePath);
+                    result = await chunkService.UploadSingleFileAsync(
+                        stream,
+                        mimeType,
+                        fileName,
+                        new Hasher(),
+                        chunkStore: new LocalDirectoryChunkStore(outputDirPath, true),
+                        cancellationToken: cancellationToken);
+                }
+                else if (Directory.Exists(sourcePath)) //is a directory
+                {
+                    result = await chunkService.UploadDirectoryAsync(
+                        sourcePath,
+                        new Hasher(),
+                        indexFilename: Options.IndexFilename.Value,
+                        errorFilename: null,
+                        chunkStore: new LocalDirectoryChunkStore(outputDirPath, true),
+                        cancellationToken: cancellationToken);
+                }
+                else
+                {
+                    throw new FileNotFoundException("Source path does not exist");
+                }
             }
-            else if (Directory.Exists(sourcePath)) //is a directory
+            //a canceled run reports no result of what it interrupted
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested)
             {
-                result = await chunkService.UploadDirectoryAsync(
-                    sourcePath,
-                    new Hasher(),
-                    indexFilename: Options.IndexFilename.Value,
-                    errorFilename: null,
-                    chunkStore: new LocalDirectoryChunkStore(outputDirPath, true),
-                    cancellationToken: cancellationToken);
-            }
-            else
-            {
-                throw new FileNotFoundException("Source path does not exist");
+                await resultReporterService.ReportResultAsync(CommandResult.Failed(e, sourcePath));
+                throw;
             }
                 
             IoService.WriteLine($"Created {result.PostageStampIssuer.Buckets.TotalChunks} chunks");
             IoService.WriteLine($"Root reference: {result.Reference}");
+            await resultReporterService.ReportResultAsync(CommandResult.ChunksCreated(sourcePath, result.Reference));
         }
     }
 }

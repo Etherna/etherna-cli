@@ -39,7 +39,6 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         private readonly Mock<IGatewayService> gatewayServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
         private readonly SwarmReference reference = new(ReferenceString);
-        private readonly Mock<ISwarmClient> swarmClientMock = new();
 
         // Constructor.
         public PinCommandTest()
@@ -70,15 +69,16 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         public async Task RunAsync_CompletesWithoutPinningInDryMode(SwarmClients apiCompatibility)
         {
             // Setup.
+            var ethernaGatewayClientMock = new Mock<IEthernaUserGatewayClient>();
+            ethernaGatewayClientMock.SetupGet(c => c.IsDryMode).Returns(true);
+
             //the node fails every request: in dry mode none reaches it
             var swarmClient = FakeNode.BuildSwarmClient(
                 apiCompatibility,
                 HttpStatusCode.InternalServerError,
                 """{"code":500,"message":"Internal Server Error"}""",
                 isDryMode: true);
-            var command = BuildCommand(
-                new GatewayService(new Mock<IEthernaUserGatewayClient>().Object, swarmClient),
-                swarmClient);
+            var command = BuildCommand(new GatewayService(ethernaGatewayClientMock.Object, swarmClient));
 
             // Action.
             await command.RunAsync([ReferenceString], TestContext.Current.CancellationToken);
@@ -165,7 +165,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // Assert.
             var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"], TestContext.Current.CancellationToken));
-            Assert.Equal("pin: 'not-a-reference' is not a valid swarmreference for RESOURCE_REF.", exception.Message);
+            Assert.Equal("pin: 'not-a-reference' is not valid for RESOURCE_REF reference.", exception.Message);
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
@@ -183,12 +183,11 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         // Helpers.
         private PinCommand BuildCommand() => BuildCommand(gatewayServiceMock.Object);
 
-        private PinCommand BuildCommand(IGatewayService gatewayService, ISwarmClient? swarmClient = null) =>
+        private PinCommand BuildCommand(IGatewayService gatewayService) =>
             CommandFactory.Create<PinCommand>(ioServiceMock.Object, services =>
             {
                 services.AddSingleton(authServiceMock.Object);
                 services.AddSingleton(gatewayService);
-                services.AddSingleton(swarmClient ?? swarmClientMock.Object);
             });
     }
 }

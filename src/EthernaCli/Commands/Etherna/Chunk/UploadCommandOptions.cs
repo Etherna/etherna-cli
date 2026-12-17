@@ -25,10 +25,10 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         private const int DefaultPostageBatchTtlDays = 365;
 
         // Options.
-        public CommandOption<PostageBatchId> UsePostageBatchId { get; } = new(null, "--postage", "Use an existing postage batch. Create a new otherwise");
+        public CommandOption<PostageBatchId> UsePostageBatchId { get; } = new(null, "--postage", "Use an existing postage batch. Create a new otherwise") { ArgNames = ["batch-id"] };
         public CommandOption NewPostageAutoPurchase { get; } = new("-A", "--auto-purchase", "Auto purchase new postage batch");
-        public CommandOption<string> NewPostageLabel { get; } = new("-l", "--label", "Label of new postage batch");
-        public CommandOption<int> NewPostageTtlDays { get; } = new("-t", "--ttl", $"TTL (days) of new postage batch (default: {DefaultPostageBatchTtlDays} days)", DefaultPostageBatchTtlDays);
+        public CommandOption<string> NewPostageLabel { get; } = new("-l", "--label", "Label of new postage batch") { ArgNames = ["text"] };
+        public CommandOption<int> NewPostageTtlDays { get; } = new("-t", "--ttl", $"TTL (days) of new postage batch (default: {DefaultPostageBatchTtlDays} days)", DefaultPostageBatchTtlDays) { ArgNames = ["days"] };
 
         // Requirements.
         public override IEnumerable<OptionRequirementBase> Requirements =>

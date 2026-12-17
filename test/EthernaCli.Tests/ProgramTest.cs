@@ -31,6 +31,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -69,16 +70,16 @@ namespace Etherna.Cli
         [Theory]
         [InlineData(EthernaNativeDefaults.ApiKeyAuthenticationScheme)]
         [InlineData(EthernaNativeDefaults.CodeAuthenticationScheme)]
-        public void ConfigureServices_AsksTheScopeOfTheGatewayAtSignIn(string authenticationScheme)
+        public async Task ConfigureServices_AsksTheScopeOfTheGatewayAtSignIn(string authenticationScheme)
         {
             // Setup.
             var services = new ServiceCollection();
 
             // Action.
-            Program.ConfigureServices(services, ["upload", "source"]);
+            Program.ConfigureServices(services, Mock.Of<IIoService>(), ["upload", "source"]);
 
             // Assert.
-            using var serviceProvider = services.BuildServiceProvider();
+            await using var serviceProvider = services.BuildServiceProvider();
             var openIdConnectOptions = serviceProvider
                 .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
                 .Get(authenticationScheme);
@@ -89,16 +90,16 @@ namespace Etherna.Cli
         [InlineData("-k", "id.secret", "--bee", "--dry", "--gateway-url", "http://localhost:1633/", "upload", "source")]
         [InlineData("upload", "-k", "id.secret", "--bee", "--dry", "--gateway-url", "http://localhost:1633/", "source")]
         [InlineData("resource", "--bee", "-k", "id.secret", "pin", "--gateway-url", "http://localhost:1633/", "--dry", ResourceRef)]
-        public void ConfigureServices_ConfiguresTheClientsWithTheRootOptionsWhereverGiven(params string[] args)
+        public async Task ConfigureServices_ConfiguresTheClientsWithTheRootOptionsWhereverGiven(params string[] args)
         {
             // Setup.
             var services = new ServiceCollection();
 
             // Action.
-            Program.ConfigureServices(services, args);
+            Program.ConfigureServices(services, Mock.Of<IIoService>(), args);
 
             // Assert.
-            using var serviceProvider = services.BuildServiceProvider();
+            await using var serviceProvider = services.BuildServiceProvider();
             var swarmClient = serviceProvider.GetRequiredService<ISwarmClient>();
             Assert.Equal(new Uri("http://localhost:1633/"), swarmClient.NodeUrl);
             Assert.Equal(SwarmClients.Bee, swarmClient.ApiCompatibility);
@@ -107,13 +108,14 @@ namespace Etherna.Cli
         }
 
         [Fact]
-        public void ConfigureServices_ShowsTheUrlOfTheBrowserSignIn()
+        public async Task ConfigureServices_ShowsTheUrlOfTheBrowserSignIn()
         {
             // Setup.
             const string signInUrl = "https://sso.etherna.io/connect/authorize?client_id=cli";
+            var ioServiceMock = new Mock<IIoService>();
             var services = new ServiceCollection();
-            Program.ConfigureServices(services, ["upload", "source"]);
-            using var serviceProvider = services.BuildServiceProvider();
+            Program.ConfigureServices(services, ioServiceMock.Object, ["upload", "source"]);
+            await using var serviceProvider = services.BuildServiceProvider();
             var signInUrlCallback = serviceProvider
                 .GetRequiredService<IOptions<EthernaCodeSignInServiceOptions>>()
                 .Value.SignInUrlCallback;
@@ -123,8 +125,9 @@ namespace Etherna.Cli
             signInUrlCallback(signInUrl);
 
             // Assert.
-            Assert.Contains($"  {signInUrl}", output.ToString());
-            Assert.Equal("", error.ToString());
+            ioServiceMock.Verify(
+                io => io.WriteLine(It.Is<string?>(l => l != null && l.Contains($"  {signInUrl}"))),
+                Times.Once);
         }
 
         [Theory]
@@ -170,8 +173,12 @@ namespace Etherna.Cli
 
                 // Assert.
                 Assert.Equal(143, process.ExitCode);
-                Assert.Equal("Canceled.", (await errorTask).Trim());
-                await outputTask;
+                //the log of the run ends with the cancellation, and the download wrote no data
+                Assert.EndsWith(
+                    "\nCanceled.",
+                    (await errorTask).ReplaceLineEndings("\n").TrimEnd(),
+                    StringComparison.Ordinal);
+                Assert.Equal("", await outputTask);
                 Assert.Empty(Directory.GetFiles(tempDirectory.DirPath));
             }
             finally
@@ -339,7 +346,9 @@ namespace Etherna.Cli
 
             // Assert.
             Assert.Equal(0, exitCode);
-            var lines = output.ToString().ReplaceLineEndings("\n").Split('\n');
+            //the log is on the standard error: the command writes no data on the standard output
+            Assert.Equal("", output.ToString());
+            var lines = error.ToString().ReplaceLineEndings("\n").Split('\n');
             Assert.StartsWith("Etherna CLI (v", lines[0], StringComparison.Ordinal);
             Assert.Equal("", lines[1]);
             Assert.Matches(@"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] Created \d+ chunks$", lines[2]);
@@ -358,12 +367,13 @@ namespace Etherna.Cli
 
             // Assert.
             Assert.Equal(1, exitCode);
-            Assert.StartsWith(
-                "System.IO.FileNotFoundException: Source path does not exist",
-                error.ToString(),
+            //after the log of the run, on a line of its own that no time stamp starts
+            Assert.Contains(
+                "\nSystem.IO.FileNotFoundException: Source path does not exist",
+                error.ToString().ReplaceLineEndings("\n"),
                 StringComparison.Ordinal);
             Assert.Contains("   at ", error.ToString());
-            Assert.DoesNotContain("Exception", output.ToString());
+            Assert.Equal("", output.ToString());
         }
 
         [Theory]
@@ -378,6 +388,32 @@ namespace Etherna.Cli
             //on the standard error, which leaves the output to the data
             Assert.Equal(expectedMessage, error.ToString().Trim());
             Assert.Equal("", output.ToString());
+        }
+
+        [Fact]
+        public async Task Main_WritesTheResultsOnTheStandardOutputWhenAsked()
+        {
+            // Setup.
+            using var tempDirectory = new TempDirectory();
+            var sourcePath = tempDirectory.GetPath("source.txt");
+            await File.WriteAllTextAsync(sourcePath, "Etherna CLI", TestContext.Current.CancellationToken);
+
+            // Action.
+            //-i keeps the update check off GitHub
+            var exitCode = await Program.Main(
+                ["-i", "-w", "-", "chunk", "create", sourcePath, tempDirectory.GetPath("chunks")]);
+
+            // Assert.
+            Assert.Equal(0, exitCode);
+
+            //the line of the result is all the standard output: the log of the run is on the standard error
+            using var result = JsonDocument.Parse(output.ToString());
+            Assert.Equal("created", result.RootElement.GetProperty("Outcome").GetString());
+            Assert.Equal(sourcePath, result.RootElement.GetProperty("Source").GetString());
+            Assert.Contains(
+                $"Root reference: {result.RootElement.GetProperty("SwarmReference").GetString()}",
+                error.ToString(),
+                StringComparison.Ordinal);
         }
 
         [Fact]

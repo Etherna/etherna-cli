@@ -24,7 +24,6 @@ using Etherna.Cli.Services;
 using Etherna.Sdk.Users;
 using Etherna.SwarmSdk;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -38,8 +37,13 @@ namespace Etherna.Cli
         // Consts.
         private const int FailureExitCode = 1;
         private const int InterruptedExitCode = 130; //128 + SIGINT, as the shell reports a process ended by Ctrl+C
-        //the output is the log of the run: a line starts with the time stamp, unless its write refuses it
-        private static readonly IoServiceOptions IoServiceOptions = new() { IsTimeStampAdded = true };
+        //the log of the run goes on the standard error, leaving the standard output to the data of the commands,
+        //and a line of it starts with the time stamp, unless its write refuses it
+        private static readonly IoServiceOptions IoServiceOptions = new()
+        {
+            IsLogOnStandardError = true,
+            IsTimeStampAdded = true
+        };
         private const int SuccessExitCode = 0;
         private const int TerminatedExitCode = 143; //128 + SIGTERM, as the shell reports a process ended by it
         
@@ -68,14 +72,18 @@ namespace Etherna.Cli
         /// command, wherever the args give them
         /// </summary>
         /// <param name="services">The services to register to</param>
+        /// <param name="ioService">The io service of the run, which the commands and the services write through</param>
         /// <param name="args">The args of the program</param>
         /// <returns>The command line parsed from the args, which the services are configured for</returns>
         /// <exception cref="ArgumentException">The args are not valid. The message is meant for the user</exception>
-        internal static ParsedCommandLine ConfigureServices(IServiceCollection services, string[] args)
+        internal static ParsedCommandLine ConfigureServices(
+            IServiceCollection services,
+            IIoService ioService,
+            string[] args)
         {
             //services
             services.AddCoreServices();
-            var commands = services.AddCliHelper<ConsoleIoService>(ioServiceOptions: IoServiceOptions)
+            var commands = services.AddCliHelper(ioService)
                 .AddCommand<EthernaCommand>(subCommands => subCommands
                     .AddCommand<Commands.Etherna.ChunkCommand>(subCommands => subCommands
                         .AddCommand<Commands.Etherna.Chunk.CreateCommand>()
@@ -102,6 +110,10 @@ namespace Etherna.Cli
             {
                 ApiKey = ethernaCommandOptions.ApiKey.Value,
                 ApiKeyFilePath = ethernaCommandOptions.ApiKeyFilePath.Value
+            });
+            services.AddSingleton(new JsonResultReporterServiceOptions
+            {
+                OutputFilePath = ethernaCommandOptions.OutputFilePath.Value
             });
 
             // Register etherna service clients.
@@ -134,8 +146,8 @@ namespace Etherna.Cli
             services.Configure<EthernaSignInServiceOptions>(options => options.SessionFilePath = BuildSessionFilePath());
 
             // Show the url of the browser sign in, to open it by hand when no browser shows it.
-            services.AddOptions<EthernaCodeSignInServiceOptions>()
-                .Configure<IIoService>((options, ioService) => options.SignInUrlCallback = url => ioService.WriteLine(
+            services.Configure<EthernaCodeSignInServiceOptions>(options =>
+                options.SignInUrlCallback = url => ioService.WriteLine(
                     $"""
                      Opening the browser to sign in. If it doesn't open, sign in at:
                        {url}
@@ -169,9 +181,7 @@ namespace Etherna.Cli
             try
             {
                 var services = new ServiceCollection();
-                var commandLine = ConfigureServices(services, args);
-                //one io service for the whole run: an error ends the progress line a command left open
-                services.Replace(ServiceDescriptor.Singleton(ioService));
+                var commandLine = ConfigureServices(services, ioService, args);
                 await using var serviceProvider = services.BuildServiceProvider();
 
                 // Start etherna command.

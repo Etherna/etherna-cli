@@ -14,6 +14,7 @@
 
 using Etherna.Authentication.Native;
 using Etherna.CliHelper.Services;
+using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Models;
@@ -48,6 +49,8 @@ namespace Etherna.Cli.Commands.Etherna
         private readonly Mock<IGatewayService> gatewayServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
         private readonly Mock<IPostageBatchService> postageBatchServiceMock = new();
+        private readonly List<CommandResult> reportedResults = [];
+        private readonly Mock<IResultReporterService> resultReporterServiceMock = new();
         private readonly TempDirectory tempDirectory = new();
         private readonly InstantTimeProvider timeProvider = new();
         private readonly List<string> uploadedFileContents = [];
@@ -90,6 +93,9 @@ namespace Etherna.Cli.Commands.Etherna
                     It.IsAny<string?>(),
                     It.IsAny<CancellationToken>()))
                 .ReturnsAsync(batchId);
+            resultReporterServiceMock
+                .Setup(r => r.ReportResultAsync(It.IsAny<CommandResult>()))
+                .Callback<CommandResult>(reportedResults.Add);
         }
 
         public void Dispose() => tempDirectory.Dispose();
@@ -250,6 +256,55 @@ namespace Etherna.Cli.Commands.Etherna
         }
 
         [Fact]
+        public async Task RunAsync_ReportsASourceUploadedWhileTheRunIsCanceled()
+        {
+            // Setup.
+            //the cancellation arrives when the source is already uploaded: its line is written anyway
+            var filePath = await WriteSourceFileAsync();
+            var outputFilePath = tempDirectory.GetPath("results.jsonl");
+            using var cancellation = new CancellationTokenSource();
+            SetupUploadFile().ReturnsAsync(() =>
+            {
+                cancellation.Cancel();
+                return fileReference;
+            });
+            var command = BuildCommand(new JsonResultReporterService(
+                ioServiceMock.Object,
+                new JsonResultReporterServiceOptions { OutputFilePath = outputFilePath },
+                timeProvider));
+
+            // Action.
+            await command.RunAsync([filePath], cancellation.Token);
+
+            // Assert.
+            var line = Assert.Single(await File.ReadAllLinesAsync(outputFilePath, TestContext.Current.CancellationToken));
+            Assert.Contains($"\"SwarmReference\":\"{fileReference}\"", line, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task RunAsync_ReportsTheResultOfEverySource()
+        {
+            // Setup.
+            var filePath = await WriteSourceFileAsync();
+            var directoryPath = await WriteSourceDirectoryAsync();
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([filePath, directoryPath], TestContext.Current.CancellationToken);
+
+            // Assert.
+            Assert.Equal(2, reportedResults.Count);
+            Assert.All(reportedResults, r =>
+            {
+                Assert.Equal(CommandResultOutcome.Uploaded, r.Outcome);
+                Assert.Null(r.Exception);
+                Assert.Equal(batchId, r.PostageBatchId);
+            });
+            Assert.Equal([filePath, directoryPath], reportedResults.Select(r => r.Source));
+            Assert.Equal([fileReference, directoryReference], reportedResults.Select(r => r.Reference));
+        }
+
+        [Fact]
         public async Task RunAsync_RetriesAFailedUpload()
         {
             // Setup.
@@ -292,6 +347,9 @@ namespace Etherna.Cli.Commands.Etherna
             VerifyUploadedFile(Times.Once());
             Assert.Empty(timeProvider.Delays);
             ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
+
+            //a canceled run reports no result of the source it interrupted
+            Assert.Empty(reportedResults);
         }
 
         [Fact]
@@ -304,11 +362,14 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<EthernaSessionEndedException>(
+            var exception = await Assert.ThrowsAsync<EthernaSessionEndedException>(
                 () => command.RunAsync([filePath], TestContext.Current.CancellationToken));
             VerifyUploadedFile(Times.Once());
             Assert.Empty(timeProvider.Delays);
             ioServiceMock.Verify(io => io.WriteErrorLine(It.IsAny<string>()), Times.Never);
+
+            //the source failed, as with any other failure
+            Assert.Same(exception, Assert.Single(reportedResults).Exception);
         }
 
         [Fact]
@@ -323,6 +384,25 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Assert.
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task RunAsync_StartsTheReportBeforeAnythingElse()
+        {
+            // Setup.
+            //the output of the results can't be written: nothing is bought nor uploaded for a run without results
+            var filePath = await WriteSourceFileAsync();
+            resultReporterServiceMock
+                .Setup(r => r.StartReportAsync())
+                .ThrowsAsync(new DirectoryNotFoundException("no such directory"));
+            var command = BuildCommand();
+
+            // Assert.
+            await Assert.ThrowsAsync<DirectoryNotFoundException>(
+                () => command.RunAsync([filePath], TestContext.Current.CancellationToken));
+            authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
+            postageBatchServiceMock.VerifyNoOtherCalls();
+            VerifyUploadedFile(Times.Never());
         }
 
         [Fact]
@@ -346,6 +426,14 @@ namespace Etherna.Cli.Commands.Etherna
 
             //the command stops at the first source that fails
             VerifyUploadedDirectory(directoryPath, Times.Never());
+
+            //and reports it failed, with the reference of its upload
+            var reportedResult = Assert.Single(reportedResults);
+            Assert.Equal(CommandResultOutcome.Failed, reportedResult.Outcome);
+            Assert.Same(exception, reportedResult.Exception);
+            Assert.Equal(batchId, reportedResult.PostageBatchId);
+            Assert.Equal(fileReference, reportedResult.Reference);
+            Assert.Equal(filePath, reportedResult.Source);
         }
 
         [Fact]
@@ -368,6 +456,14 @@ namespace Etherna.Cli.Commands.Etherna
 
             //the command stops at the first source that fails
             VerifyUploadedDirectory(directoryPath, Times.Never());
+
+            //and reports it failed, once, with no reference
+            var reportedResult = Assert.Single(reportedResults);
+            Assert.Equal(CommandResultOutcome.Failed, reportedResult.Outcome);
+            Assert.Same(exception, reportedResult.Exception);
+            Assert.Equal(batchId, reportedResult.PostageBatchId);
+            Assert.Null(reportedResult.Reference);
+            Assert.Equal(filePath, reportedResult.Source);
         }
 
         [Fact]
@@ -449,13 +545,14 @@ namespace Etherna.Cli.Commands.Etherna
         }
 
         // Helpers.
-        private UploadCommand BuildCommand() =>
+        private UploadCommand BuildCommand(IResultReporterService? resultReporterService = null) =>
             CommandFactory.Create<UploadCommand>(ioServiceMock.Object, services =>
             {
                 services.AddSingleton(authServiceMock.Object);
                 services.AddSingleton<IFileService, FileService>();
                 services.AddSingleton(gatewayServiceMock.Object);
                 services.AddSingleton(postageBatchServiceMock.Object);
+                services.AddSingleton(resultReporterService ?? resultReporterServiceMock.Object);
                 services.AddSingleton<TimeProvider>(timeProvider);
             });
 

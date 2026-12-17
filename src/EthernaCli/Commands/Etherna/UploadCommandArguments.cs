@@ -19,6 +19,6 @@ namespace Etherna.Cli.Commands.Etherna
     internal sealed class UploadCommandArguments : CommandArgumentsBase
     {
         // Arguments.
-        public CommandArgument<string> Sources { get; } = new("SOURCE", "File or directory to upload", isVariadic: true);
+        public CommandArgument<string> Sources { get; } = new("SOURCE", "File or directory to upload", isVariadic: true) { ValueName = "path" };
     }
 }

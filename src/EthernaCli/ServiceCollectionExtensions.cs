@@ -38,6 +38,7 @@ namespace Etherna.Cli
             services.AddTransient<IFileService, FileService>();
             services.AddTransient<IGatewayService, GatewayService>();
             services.AddTransient<IPostageBatchService, PostageBatchService>();
+            services.AddTransient<IResultReporterService, JsonResultReporterService>();
         }
     }
 }

@@ -20,6 +20,7 @@ using Etherna.SwarmSdk.Models;
 using Etherna.SwarmSdk.Services;
 using Moq;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -42,6 +43,7 @@ namespace Etherna.Cli.Services
         private readonly BzzValue chainPrice = BzzValue.FromPlurString("24000");
         private readonly Mock<IGatewayService> gatewayServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
+        private readonly Queue<ConsoleKeyInfo> pressedKeys = new();
         private readonly TempDirectory tempDirectory = new();
 
         // Constructor and dispose.
@@ -73,6 +75,11 @@ namespace Etherna.Cli.Services
             gatewayServiceMock
                 .Setup(g => g.GetChainStateAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ChainState(1000, 1000, chainPrice, BzzValue.FromPlurString("1000000"), 17280));
+            //each key pressed is read once: the question is asked again until its answer is valid, and a key always
+            //there, but never valid, would have it asked forever, with the mock keeping every call in memory
+            ioServiceMock
+                .Setup(io => io.ReadKey(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns(() => pressedKeys.TryDequeue(out var key) ? key : throw new EndOfStreamException("No key pressed"));
         }
 
         public void Dispose() => tempDirectory.Dispose();
@@ -166,10 +173,8 @@ namespace Etherna.Cli.Services
         public async Task GetUsablePostageBatchAsync_AsksAgainAfterAKeyNotValid()
         {
             // Setup.
-            ioServiceMock
-                .SetupSequence(io => io.ReadKey(It.IsAny<CancellationToken>()))
-                .Returns(new ConsoleKeyInfo('x', ConsoleKey.X, false, false, false))
-                .Returns(new ConsoleKeyInfo('y', ConsoleKey.Y, false, false, false));
+            pressedKeys.Enqueue(new ConsoleKeyInfo('x', ConsoleKey.X, false, false, false));
+            pressedKeys.Enqueue(new ConsoleKeyInfo('y', ConsoleKey.Y, false, false, false));
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Action.
@@ -178,7 +183,7 @@ namespace Etherna.Cli.Services
             // Assert.
             Assert.Equal(batchId, result);
             ioServiceMock.Verify(io => io.WriteLine("Invalid selection"), Times.Once);
-            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<CancellationToken>()), Times.Exactly(2));
+            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
         }
 
         [Theory]
@@ -187,9 +192,7 @@ namespace Etherna.Cli.Services
         public async Task GetUsablePostageBatchAsync_BuysANewBatchAfterTheConfirmation(char keyChar, ConsoleKey key)
         {
             // Setup.
-            ioServiceMock
-                .Setup(io => io.ReadKey(It.IsAny<CancellationToken>()))
-                .Returns(new ConsoleKeyInfo(keyChar, key, false, false, false));
+            pressedKeys.Enqueue(new ConsoleKeyInfo(keyChar, key, false, false, false));
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Action.
@@ -204,7 +207,9 @@ namespace Etherna.Cli.Services
             Assert.Equal(batchId, result);
             VerifyBoughtBatch("my-label", Times.Once());
             ioServiceMock.Verify(
-                io => io.WriteLine("Confirm the batch purchase? Y to confirm, N to deny [Y|n]"),
+                io => io.ReadKey(
+                    "Confirm the batch purchase? Y to confirm, N to deny [Y|n]",
+                    It.IsAny<CancellationToken>()),
                 Times.Once);
             ioServiceMock.Verify(io => io.WriteLine($"Created postage batch: {BatchIdString}"), Times.Once);
         }
@@ -221,16 +226,14 @@ namespace Etherna.Cli.Services
             // Assert.
             Assert.Equal(batchId, result);
             VerifyBoughtBatch(null, Times.Once());
-            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<CancellationToken>()), Times.Never);
+            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
         public async Task GetUsablePostageBatchAsync_DoesNotBuyABatchWhenThePurchaseIsDenied()
         {
             // Setup.
-            ioServiceMock
-                .Setup(io => io.ReadKey(It.IsAny<CancellationToken>()))
-                .Returns(new ConsoleKeyInfo('n', ConsoleKey.N, false, false, false));
+            pressedKeys.Enqueue(new ConsoleKeyInfo('n', ConsoleKey.N, false, false, false));
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Assert.
@@ -244,9 +247,7 @@ namespace Etherna.Cli.Services
         {
             // Setup.
             using var cancellation = new CancellationTokenSource();
-            ioServiceMock
-                .Setup(io => io.ReadKey(cancellation.Token))
-                .Returns(new ConsoleKeyInfo('y', ConsoleKey.Y, false, false, false));
+            pressedKeys.Enqueue(new ConsoleKeyInfo('y', ConsoleKey.Y, false, false, false));
             var postageBatchService = BuildPostageBatchService(gatewayServiceMock.Object);
 
             // Action.
@@ -259,7 +260,7 @@ namespace Etherna.Cli.Services
                 cancellation.Token);
 
             // Assert.
-            ioServiceMock.Verify(io => io.ReadKey(cancellation.Token), Times.Once);
+            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<string>(), cancellation.Token), Times.Once);
             gatewayServiceMock.Verify(g => g.GetChainStateAsync(cancellation.Token), Times.Once);
         }
 
@@ -363,7 +364,7 @@ namespace Etherna.Cli.Services
             // Assert.
             Assert.Equal(batchId, result);
             VerifyBoughtBatch(null, Times.Never());
-            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<CancellationToken>()), Times.Never);
+            ioServiceMock.Verify(io => io.ReadKey(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

@@ -39,7 +39,6 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         private readonly Mock<IGatewayService> gatewayServiceMock = new();
         private readonly Mock<IIoService> ioServiceMock = new();
         private readonly SwarmReference reference = new(ReferenceString);
-        private readonly Mock<ISwarmClient> swarmClientMock = new();
 
         // Constructor.
         public DefundCommandTest()
@@ -66,20 +65,21 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         {
             // Setup.
             var ethernaGatewayClientMock = new Mock<IEthernaUserGatewayClient>();
+            ethernaGatewayClientMock.SetupGet(c => c.IsDryMode).Returns(true);
             var swarmClient = FakeNode.BuildSwarmClient(
                 SwarmClients.Beehive,
                 HttpStatusCode.InternalServerError,
                 """{"code":500,"message":"Internal Server Error"}""",
                 isDryMode: true);
-            var command = BuildCommand(
-                new GatewayService(ethernaGatewayClientMock.Object, swarmClient),
-                swarmClient);
+            var command = BuildCommand(new GatewayService(ethernaGatewayClientMock.Object, swarmClient));
 
             // Action.
             await command.RunAsync([ReferenceString], TestContext.Current.CancellationToken);
 
             // Assert.
-            ethernaGatewayClientMock.VerifyNoOtherCalls();
+            ethernaGatewayClientMock.Verify(
+                c => c.DefundResourceDownloadAsync(It.IsAny<SwarmReference>(), It.IsAny<CancellationToken>()),
+                Times.Never);
             ioServiceMock.Verify(io => io.WriteSuccessLine("Resource traffic defunded"), Times.Once);
             ioServiceMock.Verify(io => io.WriteLine("Resource traffic was not funded by the user"), Times.Never);
         }
@@ -157,7 +157,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // Assert.
             var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"], TestContext.Current.CancellationToken));
-            Assert.Equal("defund: 'not-a-reference' is not a valid swarmreference for RESOURCE_REF.", exception.Message);
+            Assert.Equal("defund: 'not-a-reference' is not valid for RESOURCE_REF reference.", exception.Message);
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
@@ -189,14 +189,13 @@ namespace Etherna.Cli.Commands.Etherna.Resource
         }
 
         // Helpers.
-        private DefundCommand BuildCommand() => BuildCommand(gatewayServiceMock.Object, swarmClientMock.Object);
+        private DefundCommand BuildCommand() => BuildCommand(gatewayServiceMock.Object);
 
-        private DefundCommand BuildCommand(IGatewayService gatewayService, ISwarmClient swarmClient) =>
+        private DefundCommand BuildCommand(IGatewayService gatewayService) =>
             CommandFactory.Create<DefundCommand>(ioServiceMock.Object, services =>
             {
                 services.AddSingleton(authServiceMock.Object);
                 services.AddSingleton(gatewayService);
-                services.AddSingleton(swarmClient);
             });
     }
 }

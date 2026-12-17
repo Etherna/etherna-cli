@@ -58,14 +58,16 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             { }
 
             // Print result.
-            IoService.WriteLine();
-            IoService.WriteLine(postageBatchResponse is null
-                ? "Postage batch not found."
-                : JsonSerializer.Serialize(
-                    postageBatchResponse.PostageBatch,
-                    SerializerOptions.GetTypeInfo(typeof(PostageBatch))),
-                false);
-            if (postageBatchResponse?.Error is not null)
+            if (postageBatchResponse is null)
+            {
+                IoService.WriteLine("Postage batch not found.");
+                return;
+            }
+
+            IoService.WriteDataLine(JsonSerializer.Serialize(
+                postageBatchResponse.PostageBatch,
+                SerializerOptions.GetTypeInfo(typeof(PostageBatch))));
+            if (postageBatchResponse.Error is not null)
                 IoService.WriteErrorLine(
                     $"Postage batch not read live, BlockNumber, Exists and Ttl are unknown: {postageBatchResponse.Error}");
         }

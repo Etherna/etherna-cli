@@ -21,6 +21,6 @@ namespace Etherna.Cli.Commands.Etherna
     {
         // Options.
         public CommandOption RunAnonymously { get; } = new("-a", "--anon", "Download resource anonymously");
-        public CommandOption<string> OutputPath { get; } = new("-o", "--output", "Resource output path. Default: current directory", Environment.CurrentDirectory);
+        public CommandOption<string> OutputPath { get; } = new("-o", "--output", "Resource output path. Default: current directory", Environment.CurrentDirectory) { ArgNames = ["path"] };
     }
 }
