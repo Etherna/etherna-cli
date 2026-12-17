@@ -111,6 +111,10 @@ namespace Etherna.Cli
                 ApiKey = ethernaCommandOptions.ApiKey.Value,
                 ApiKeyFilePath = ethernaCommandOptions.ApiKeyFilePath.Value
             });
+            services.AddSingleton(new JsonResultReporterServiceOptions
+            {
+                OutputFilePath = ethernaCommandOptions.OutputFilePath.Value
+            });
 
             // Register etherna service clients.
             //the scopes asked at sign in are the ones of the registered clients

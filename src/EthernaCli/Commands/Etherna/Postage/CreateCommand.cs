@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Commands.Models;
+using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Models;
@@ -29,7 +30,8 @@ namespace Etherna.Cli.Commands.Etherna.Postage
         """)]
     internal sealed class CreateCommand(
         IAuthenticationService authService,
-        IGatewayService gatewayService)
+        IGatewayService gatewayService,
+        IResultReporterService resultReporterService)
         : CommandWithOptionsBase<CreateCommandOptions>
     {
         // Methods.
@@ -40,33 +42,52 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             // Parse args.
             if (commandArgs.Length != 0)
                 throw new ArgumentException("Create postage batch doesn't receive arguments");
+
+            // Start the report of the results, before anything can fail.
+            await resultReporterService.StartReportAsync();
             
             // Authenticate user.
             await authService.SignInAsync(cancellationToken);
             
             // Create postage.
-            BzzValue amount;
-            if (Options.AmountPlur.IsFound) amount = BzzValue.FromPlurDecimal(Options.AmountPlur.Value);
-            else if (Options.TtlDays.IsFound)
+            PostageBatchId? batchId = null;
+            try
             {
-                var chainState = await gatewayService.GetChainStateAsync(cancellationToken: cancellationToken);
-                amount = PostageBatch.CalculateAmount(chainState.CurrentPrice, TimeSpan.FromDays(Options.TtlDays.Value));
+                BzzValue amount;
+                if (Options.AmountPlur.IsFound) amount = BzzValue.FromPlurDecimal(Options.AmountPlur.Value);
+                else if (Options.TtlDays.IsFound)
+                {
+                    var chainState = await gatewayService.GetChainStateAsync(cancellationToken: cancellationToken);
+                    amount = PostageBatch.CalculateAmount(chainState.CurrentPrice, TimeSpan.FromDays(Options.TtlDays.Value));
+                }
+                else throw new InvalidOperationException("Amount or TTL are required");
+
+                (batchId, _) = await gatewayService.BuyPostageBatchAsync(
+                    amount,
+                    Options.Depth.Value,
+                    Options.Label.Value,
+                    onWaitingBatchCreation: () => IoService.Write("Waiting for batch created... (it may take a while)"),
+                    onBatchCreated: id =>
+                    {
+                        batchId = id;
+                        IoService.WriteLine(". Done");
+                    },
+                    onWaitingBatchUsable: () => IoService.Write("Waiting for batch being usable... (it may take a while)"),
+                    onBatchUsable: () => IoService.WriteLine(". Done"),
+                    cancellationToken: cancellationToken);
             }
-            else throw new InvalidOperationException("Amount or TTL are required");
-            
-            var (batchId, _) = await gatewayService.BuyPostageBatchAsync(
-                amount,
-                Options.Depth.Value,
-                Options.Label.Value,
-                onWaitingBatchCreation: () => IoService.Write("Waiting for batch created... (it may take a while)"),
-                onBatchCreated: _ => IoService.WriteLine(". Done"),
-                onWaitingBatchUsable: () => IoService.Write("Waiting for batch being usable... (it may take a while)"),
-                onBatchUsable: () => IoService.WriteLine(". Done"),
-                cancellationToken: cancellationToken);
+            //a canceled run reports no result of what it interrupted
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+            {
+                //with its id, when it is a batch already bought that failed to become usable
+                await resultReporterService.ReportResultAsync(CommandResult.Failed(e, postageBatchId: batchId));
+                throw;
+            }
             
             // Print result.
             IoService.WriteLine();
             IoService.WriteLine($"Postage batch id: {batchId}");
+            await resultReporterService.ReportResultAsync(CommandResult.PostageBatchCreated(batchId.Value));
         }
     }
 }

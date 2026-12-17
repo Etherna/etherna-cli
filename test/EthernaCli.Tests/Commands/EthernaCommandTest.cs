@@ -121,6 +121,7 @@ namespace Etherna.Cli.Commands
             Assert.Contains("      --dry                  Run in dry mode. Any action on swarm gateway is performed read-only", helpText);
             Assert.Contains("      --gateway-url url      Custom gateway url", helpText);
             Assert.Contains("  -i, --ignore-update        Ignore new versions of Etherna CLI", helpText);
+            Assert.Contains("  -w, --write-file path      Write each result of upload, chunk create and postage create as a JSON line to a file, or to the standard output with '-'", helpText);
             Assert.Contains("  --api-key, --api-key-file are mutual exclusive.", helpText);
             Assert.Contains("Program distributed under AGPLv3 license. Copyright since 2024 by Etherna SA.", helpText);
             Assert.Contains("You can find source code at: https://github.com/Etherna/etherna-cli", helpText);
@@ -188,6 +189,7 @@ namespace Etherna.Cli.Commands
             services.AddSingleton(appVersionServiceMock.Object);
             services.AddSingleton(chunkServiceMock.Object);
             services.AddSingleton(fileServiceMock.Object);
+            services.AddSingleton(Mock.Of<IResultReporterService>());
             services.AddCliHelper(ioServiceMock.Object)
                 .AddCommand<EthernaCommand>(etherna => etherna
                     .AddCommand<ChunkCommand>(chunk => chunk

@@ -14,6 +14,7 @@
 
 using Etherna.CliHelper.Commands.Models;
 using Etherna.Cli.Extensions;
+using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk.Models;
@@ -34,6 +35,7 @@ namespace Etherna.Cli.Commands.Etherna
         IFileService fileService,
         IGatewayService gatewayService,
         IPostageBatchService postageBatchService,
+        IResultReporterService resultReporterService,
         TimeProvider timeProvider)
         : CommandBase<UploadCommandArguments, UploadCommandOptions>
     {
@@ -47,6 +49,9 @@ namespace Etherna.Cli.Commands.Etherna
             ArgumentNullException.ThrowIfNull(commandArgs);
 
             string[] paths = [.. Arguments.Sources.Values];
+
+            // Start the report of the results, before anything can fail.
+            await resultReporterService.StartReportAsync();
 
             // Authenticate user.
             await authService.SignInAsync(cancellationToken);
@@ -74,74 +79,87 @@ namespace Etherna.Cli.Commands.Etherna
                 
                 var uploadSucceeded = false;
                 SwarmReference reference = default!;
-                for (int i = 0; i < UploadMaxRetry && !uploadSucceeded; i++)
+                try
                 {
-                    try
+                    for (int i = 0; i < UploadMaxRetry && !uploadSucceeded; i++)
                     {
-                        if (File.Exists(path)) //is a file
+                        try
                         {
-                            await using var fileStream = File.OpenRead(path);
-                            var mimeType = fileService.GetMimeType(path);
+                            if (File.Exists(path)) //is a file
+                            {
+                                await using var fileStream = File.OpenRead(path);
+                                var mimeType = fileService.GetMimeType(path);
                         
-                            reference = await gatewayService.UploadFileAsync(
-                                fileStream,
-                                postageBatchId,
-                                compactLevel: Options.CompactLevel.Value,
-                                name: Path.GetFileName(path),
-                                contentType: mimeType,
-                                redundancyLevel: Options.RedundancyLevel.Value,
-                                pin: Options.Pin.IsFound,
-                                cancellationToken: cancellationToken);
+                                reference = await gatewayService.UploadFileAsync(
+                                    fileStream,
+                                    postageBatchId,
+                                    compactLevel: Options.CompactLevel.Value,
+                                    name: Path.GetFileName(path),
+                                    contentType: mimeType,
+                                    redundancyLevel: Options.RedundancyLevel.Value,
+                                    pin: Options.Pin.IsFound,
+                                    cancellationToken: cancellationToken);
+                            }
+                            else if (Directory.Exists(path)) //is a directory
+                            {
+                                reference = await gatewayService.UploadDirectoryAsync(
+                                    path,
+                                    postageBatchId,
+                                    compactLevel: Options.CompactLevel.Value,
+                                    redundancyLevel: Options.RedundancyLevel.Value,
+                                    pin: Options.Pin.IsFound,
+                                    cancellationToken: cancellationToken);
+                            }
+                            else //invalid path
+                                throw new InvalidOperationException($"Path {path} is not valid");
+                        
+                            IoService.WriteLine($"Reference: {reference}");
+                        
+                            uploadSucceeded = true;
                         }
-                        else if (Directory.Exists(path)) //is a directory
-                        {
-                            reference = await gatewayService.UploadDirectoryAsync(
-                                path,
-                                postageBatchId,
-                                compactLevel: Options.CompactLevel.Value,
-                                redundancyLevel: Options.RedundancyLevel.Value,
-                                pin: Options.Pin.IsFound,
-                                cancellationToken: cancellationToken);
-                        }
-                        else //invalid path
-                            throw new InvalidOperationException($"Path {path} is not valid");
-                        
-                        IoService.WriteLine($"Reference: {reference}");
-                        
-                        uploadSucceeded = true;
-                    }
 #pragma warning disable CA1031
-                    //neither a canceled run nor a session over can succeed retrying
-                    catch (Exception e) when (!cancellationToken.IsCancellationRequested && e.FindSessionEnded() is null)
-                    {
-                        IoService.WriteErrorLine($"Error uploading {path}");
-                        IoService.WriteException(e);
-                        
-                        if (i + 1 < UploadMaxRetry)
+                        //neither a canceled run nor a session over can succeed retrying
+                        catch (Exception e) when (!cancellationToken.IsCancellationRequested && e.FindSessionEnded() is null)
                         {
-                            IoService.WriteLine("Retry...");
-                            await Task.Delay(UploadRetryTimeSpan, timeProvider, cancellationToken);
+                            IoService.WriteErrorLine($"Error uploading {path}");
+                            IoService.WriteException(e);
+                        
+                            if (i + 1 < UploadMaxRetry)
+                            {
+                                IoService.WriteLine("Retry...");
+                                await Task.Delay(UploadRetryTimeSpan, timeProvider, cancellationToken);
+                            }
                         }
-                    }
 #pragma warning restore CA1031
+                    }
+
+                    if (!uploadSucceeded)
+                        throw new InvalidOperationException($"Can't upload \"{path}\" after {UploadMaxRetry} retries");
+
+                    if (Options.OfferDownload.IsFound)
+                    {
+                        try
+                        {
+                            await gatewayService.FundResourceDownloadAsync(reference.Hash, cancellationToken: cancellationToken);
+                        }
+                        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+                        {
+                            throw new InvalidOperationException($"Can't fund the traffic of \"{path}\"", e);
+                        }
+
+                        IoService.WriteSuccessLine("Resource traffic funded");
+                    }
                 }
-
-                if (!uploadSucceeded)
-                    throw new InvalidOperationException($"Can't upload \"{path}\" after {UploadMaxRetry} retries");
-
-                if (Options.OfferDownload.IsFound)
+                //a canceled run reports no result of what it interrupted
+                catch (Exception e) when (!cancellationToken.IsCancellationRequested)
                 {
-                    try
-                    {
-                        await gatewayService.FundResourceDownloadAsync(reference.Hash, cancellationToken: cancellationToken);
-                    }
-                    catch (Exception e) when (!cancellationToken.IsCancellationRequested)
-                    {
-                        throw new InvalidOperationException($"Can't fund the traffic of \"{path}\"", e);
-                    }
-
-                    IoService.WriteSuccessLine("Resource traffic funded");
+                    //with its reference, when it is the funding of an uploaded source that failed
+                    await resultReporterService.ReportResultAsync(
+                        CommandResult.Failed(e, path, uploadSucceeded ? reference : (SwarmReference?)null, postageBatchId));
+                    throw;
                 }
+
+                await resultReporterService.ReportResultAsync(CommandResult.Uploaded(path, reference, postageBatchId));
             }
         }
     }

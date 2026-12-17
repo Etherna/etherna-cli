@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.CliHelper.Services;
+using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
 using Etherna.SwarmSdk.Services;
 using Etherna.SwarmSdk.Stores;
@@ -35,6 +36,8 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
 
         // Fields.
         private readonly Mock<IIoService> ioServiceMock = new();
+        private readonly List<CommandResult> reportedResults = [];
+        private readonly Mock<IResultReporterService> resultReporterServiceMock = new();
         private readonly TempDirectory tempDirectory = new();
         private readonly List<string?> writtenLines = [];
 
@@ -42,6 +45,9 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         public CreateCommandTest()
         {
             ioServiceMock.Setup(io => io.WriteLine(It.IsAny<string?>())).Callback<string?>(writtenLines.Add);
+            resultReporterServiceMock
+                .Setup(r => r.ReportResultAsync(It.IsAny<CommandResult>()))
+                .Callback<CommandResult>(reportedResults.Add);
         }
 
         public void Dispose() => tempDirectory.Dispose();
@@ -120,6 +126,26 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         }
 
         [Fact]
+        public async Task RunAsync_ReportsTheChunksCreated()
+        {
+            // Setup.
+            var sourcePath = await WriteSourceFileAsync("source.bin", 10000);
+            var command = BuildCommand();
+
+            // Action.
+            await command.RunAsync([sourcePath, tempDirectory.GetPath("chunks")], TestContext.Current.CancellationToken);
+
+            // Assert.
+            resultReporterServiceMock.Verify(r => r.StartReportAsync(), Times.Once);
+            var reportedResult = Assert.Single(reportedResults);
+            Assert.Equal(CommandResultOutcome.Created, reportedResult.Outcome);
+            Assert.Null(reportedResult.Exception);
+            Assert.Null(reportedResult.PostageBatchId);
+            Assert.Contains($"{RootReferencePrefix}{reportedResult.Reference}", writtenLines);
+            Assert.Equal(sourcePath, reportedResult.Source);
+        }
+
+        [Fact]
         public async Task RunAsync_SetsTheIndexFileOfADirectory()
         {
             // Setup.
@@ -140,11 +166,19 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         public async Task RunAsync_ThrowsWithASourceThatDoesNotExist()
         {
             // Setup.
+            var sourcePath = tempDirectory.GetPath("missing");
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<FileNotFoundException>(
-                () => command.RunAsync([tempDirectory.GetPath("missing"), tempDirectory.GetPath("chunks")], TestContext.Current.CancellationToken));
+            var exception = await Assert.ThrowsAsync<FileNotFoundException>(
+                () => command.RunAsync([sourcePath, tempDirectory.GetPath("chunks")], TestContext.Current.CancellationToken));
+
+            //the source is reported as failed
+            var reportedResult = Assert.Single(reportedResults);
+            Assert.Equal(CommandResultOutcome.Failed, reportedResult.Outcome);
+            Assert.Same(exception, reportedResult.Exception);
+            Assert.Null(reportedResult.Reference);
+            Assert.Equal(sourcePath, reportedResult.Source);
         }
 
         [Theory]
@@ -179,6 +213,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             {
                 services.AddTransient<IChunkService, ChunkService>();
                 services.AddTransient<IFileService, FileService>();
+                services.AddSingleton(resultReporterServiceMock.Object);
             });
 
         private async Task<string> WriteSourceDirectoryAsync()

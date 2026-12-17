@@ -47,6 +47,7 @@ namespace Etherna.Cli
         [InlineData(typeof(IFileService), typeof(FileService))]
         [InlineData(typeof(IGatewayService), typeof(GatewayService))]
         [InlineData(typeof(IPostageBatchService), typeof(PostageBatchService))]
+        [InlineData(typeof(IResultReporterService), typeof(JsonResultReporterService))]
         public void AddCoreServices_RegistersTheTransientServices(Type serviceType, Type implementationType)
         {
             // Setup.
@@ -72,7 +73,7 @@ namespace Etherna.Cli
 
             // Assert.
             //beside what the http client factory registers
-            Assert.Equal(6, services.Count(d =>
+            Assert.Equal(7, services.Count(d =>
                 d.ImplementationType?.Namespace?.StartsWith("Etherna.", StringComparison.Ordinal) == true));
         }
     }

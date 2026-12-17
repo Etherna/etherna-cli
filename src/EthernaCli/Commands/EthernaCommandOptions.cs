@@ -28,6 +28,7 @@ namespace Etherna.Cli.Commands
         public CommandOption IsDryRun { get; } = new(null, "--dry", "Run in dry mode. Any action on swarm gateway is performed read-only");
         public CommandConvertedOption<string> CustomGatewayUrl { get; } = new(null, "--gateway-url", "Custom gateway url", ConvertGatewayUrl) { ArgNames = ["url"] };
         public CommandOption IgnoreUpdate { get; } = new("-i", "--ignore-update", "Ignore new versions of Etherna CLI");
+        public CommandOption<string> OutputFilePath { get; } = new("-w", "--write-file", "Write each result of upload, chunk create and postage create as a JSON line to a file, or to the standard output with '-'") { ArgNames = ["path"] };
 
         // Requirements.
         public override IEnumerable<OptionRequirementBase> Requirements =>

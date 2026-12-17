@@ -31,6 +31,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -387,6 +388,32 @@ namespace Etherna.Cli
             //on the standard error, which leaves the output to the data
             Assert.Equal(expectedMessage, error.ToString().Trim());
             Assert.Equal("", output.ToString());
+        }
+
+        [Fact]
+        public async Task Main_WritesTheResultsOnTheStandardOutputWhenAsked()
+        {
+            // Setup.
+            using var tempDirectory = new TempDirectory();
+            var sourcePath = tempDirectory.GetPath("source.txt");
+            await File.WriteAllTextAsync(sourcePath, "Etherna CLI", TestContext.Current.CancellationToken);
+
+            // Action.
+            //-i keeps the update check off GitHub
+            var exitCode = await Program.Main(
+                ["-i", "-w", "-", "chunk", "create", sourcePath, tempDirectory.GetPath("chunks")]);
+
+            // Assert.
+            Assert.Equal(0, exitCode);
+
+            //the line of the result is all the standard output: the log of the run is on the standard error
+            using var result = JsonDocument.Parse(output.ToString());
+            Assert.Equal("created", result.RootElement.GetProperty("Outcome").GetString());
+            Assert.Equal(sourcePath, result.RootElement.GetProperty("Source").GetString());
+            Assert.Contains(
+                $"Root reference: {result.RootElement.GetProperty("SwarmReference").GetString()}",
+                error.ToString(),
+                StringComparison.Ordinal);
         }
 
         [Fact]
