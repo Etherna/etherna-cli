@@ -162,15 +162,20 @@ namespace Etherna.Cli.Commands.Etherna
         public async Task RunAsync_FundsTheTrafficOfTheUploadedResource()
         {
             // Setup.
+            //a compacted upload answers an encrypted reference, which its hash alone doesn't name
             var filePath = await WriteSourceFileAsync();
+            var encryptedReference = new SwarmReference(
+                "1111111111111111111111111111111111111111111111111111111111111111" +
+                "3333333333333333333333333333333333333333333333333333333333333333");
+            SetupUploadFile().ReturnsAsync(encryptedReference);
             var command = BuildCommand();
 
             // Action.
-            await command.RunAsync(["-f", filePath], TestContext.Current.CancellationToken);
+            await command.RunAsync(["-c", "3", "-f", filePath], TestContext.Current.CancellationToken);
 
             // Assert.
             gatewayServiceMock.Verify(
-                g => g.FundResourceDownloadAsync(fileReference, It.IsAny<CancellationToken>()),
+                g => g.FundResourceDownloadAsync(encryptedReference, It.IsAny<CancellationToken>()),
                 Times.Once);
             ioServiceMock.Verify(io => io.WriteSuccessLine("Resource traffic funded"), Times.Once);
         }
