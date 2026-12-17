@@ -70,7 +70,7 @@ namespace Etherna.Cli
         [Theory]
         [InlineData(EthernaNativeDefaults.ApiKeyAuthenticationScheme)]
         [InlineData(EthernaNativeDefaults.CodeAuthenticationScheme)]
-        public void ConfigureServices_AsksTheScopeOfTheGatewayAtSignIn(string authenticationScheme)
+        public async Task ConfigureServices_AsksTheScopeOfTheGatewayAtSignIn(string authenticationScheme)
         {
             // Setup.
             var services = new ServiceCollection();
@@ -79,7 +79,7 @@ namespace Etherna.Cli
             Program.ConfigureServices(services, Mock.Of<IIoService>(), ["upload", "source"]);
 
             // Assert.
-            using var serviceProvider = services.BuildServiceProvider();
+            await using var serviceProvider = services.BuildServiceProvider();
             var openIdConnectOptions = serviceProvider
                 .GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
                 .Get(authenticationScheme);
@@ -90,7 +90,7 @@ namespace Etherna.Cli
         [InlineData("-k", "id.secret", "--bee", "--dry", "--gateway-url", "http://localhost:1633/", "upload", "source")]
         [InlineData("upload", "-k", "id.secret", "--bee", "--dry", "--gateway-url", "http://localhost:1633/", "source")]
         [InlineData("resource", "--bee", "-k", "id.secret", "pin", "--gateway-url", "http://localhost:1633/", "--dry", ResourceRef)]
-        public void ConfigureServices_ConfiguresTheClientsWithTheRootOptionsWhereverGiven(params string[] args)
+        public async Task ConfigureServices_ConfiguresTheClientsWithTheRootOptionsWhereverGiven(params string[] args)
         {
             // Setup.
             var services = new ServiceCollection();
@@ -99,7 +99,7 @@ namespace Etherna.Cli
             Program.ConfigureServices(services, Mock.Of<IIoService>(), args);
 
             // Assert.
-            using var serviceProvider = services.BuildServiceProvider();
+            await using var serviceProvider = services.BuildServiceProvider();
             var swarmClient = serviceProvider.GetRequiredService<ISwarmClient>();
             Assert.Equal(new Uri("http://localhost:1633/"), swarmClient.NodeUrl);
             Assert.Equal(SwarmClients.Bee, swarmClient.ApiCompatibility);
@@ -108,14 +108,14 @@ namespace Etherna.Cli
         }
 
         [Fact]
-        public void ConfigureServices_ShowsTheUrlOfTheBrowserSignIn()
+        public async Task ConfigureServices_ShowsTheUrlOfTheBrowserSignIn()
         {
             // Setup.
             const string signInUrl = "https://sso.etherna.io/connect/authorize?client_id=cli";
             var ioServiceMock = new Mock<IIoService>();
             var services = new ServiceCollection();
             Program.ConfigureServices(services, ioServiceMock.Object, ["upload", "source"]);
-            using var serviceProvider = services.BuildServiceProvider();
+            await using var serviceProvider = services.BuildServiceProvider();
             var signInUrlCallback = serviceProvider
                 .GetRequiredService<IOptions<EthernaCodeSignInServiceOptions>>()
                 .Value.SignInUrlCallback;

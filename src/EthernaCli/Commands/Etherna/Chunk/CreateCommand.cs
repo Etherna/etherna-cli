@@ -51,7 +51,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                 {
                     var fileName = Path.GetFileName(sourcePath);
                     var mimeType = fileService.GetMimeType(sourcePath);
-                    using var stream = File.OpenRead(sourcePath);
+                    await using var stream = File.OpenRead(sourcePath);
                     result = await chunkService.UploadSingleFileAsync(
                         stream,
                         mimeType,

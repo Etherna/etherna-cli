@@ -158,6 +158,7 @@ Options and arguments classes use their own sections: `// Options.` or `// Argum
 - `CancellationToken cancellationToken = default` as the optional last parameter (non-nullable, `default` — not `CancellationToken? = null`)
 - Return `Task` or `Task<T>`, never `async void`
 - **No `ConfigureAwait(false)`** — this is an application, and `CA2007` is disabled in `.editorconfig`
+- **`await using` wherever the type allows it**: a value whose type implements `IAsyncDisposable` (a `FileStream`, the `ServiceProvider`) is disposed with `await using`, never with `using`, and a test disposing one is an `async Task` for it. The container refuses to dispose synchronously a service that only implements `IAsyncDisposable`, and a stream flushes without blocking the thread. `using` stays for the types that are only `IDisposable` (`CancellationTokenSource`, `HttpClient`, `JsonDocument`, `PostageBuckets`, `TempDirectory`)
 
 ## Null Handling
 

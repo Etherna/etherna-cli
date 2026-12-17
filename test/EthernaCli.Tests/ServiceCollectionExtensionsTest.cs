@@ -18,6 +18,7 @@ using Etherna.SwarmSdk.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Net.Http;
 using Xunit;
 
@@ -27,7 +28,7 @@ namespace Etherna.Cli
     {
         // Tests.
         [Fact]
-        public void AddCoreServices_RegistersTheHttpClientFactory()
+        public async Task AddCoreServices_RegistersTheHttpClientFactory()
         {
             // Setup.
             var services = new ServiceCollection();
@@ -36,7 +37,7 @@ namespace Etherna.Cli
             services.AddCoreServices();
 
             // Assert.
-            using var serviceProvider = services.BuildServiceProvider();
+            await using var serviceProvider = services.BuildServiceProvider();
             Assert.NotNull(serviceProvider.GetService<IHttpClientFactory>());
         }
 
