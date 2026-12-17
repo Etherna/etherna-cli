@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using System;
 using Xunit;
 
@@ -100,13 +101,13 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         [Theory]
         [InlineData("one-year")]
         [InlineData("1.5")]
-        public void ParseArgs_ThrowsArgumentExceptionWithATtlNotValid(string ttl)
+        public void ParseArgs_ThrowsCommandLineExceptionWithATtlNotValid(string ttl)
         {
             // Setup.
             var options = new UploadCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(
+            var exception = Assert.Throws<CommandLineException>(
                 () => options.ParseArgs(["-t", ttl]));
             Assert.Equal($"'{ttl}' is not valid for -t days.", exception.Message);
         }
@@ -121,7 +122,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var options = new UploadCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(["--ttl", ttl]));
+            var exception = Assert.Throws<CommandLineException>(() => options.ParseArgs(["--ttl", ttl]));
             Assert.Contains("--ttl has min value 2.", exception.Message);
         }
 
@@ -135,7 +136,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var options = new UploadCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(
+            Assert.Throws<CommandLineException>(
                 () => options.ParseArgs(["--postage", PostageBatchId, .. newBatchArgs]));
         }
     }

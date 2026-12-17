@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using Etherna.SwarmSdk.Models;
 using System;
 using Xunit;
@@ -101,13 +102,13 @@ namespace Etherna.Cli.Commands.Etherna.Postage
         [InlineData("'1.5' is not valid for -a plur.", "-a", "1.5", "-d", "20")]
         [InlineData("'deep' is not valid for -d number.", "-a", "414720000", "-d", "deep")]
         [InlineData("'one-year' is not valid for -t days.", "-t", "one-year", "-d", "20")]
-        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string expectedMessage, params string[] args)
+        public void ParseArgs_ThrowsCommandLineExceptionWithAValueNotValid(string expectedMessage, params string[] args)
         {
             // Setup.
             var options = new CreateCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(args));
+            var exception = Assert.Throws<CommandLineException>(() => options.ParseArgs(args));
             Assert.Equal(expectedMessage, exception.Message);
         }
 
@@ -118,7 +119,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(
+            var exception = Assert.Throws<CommandLineException>(
                 () => options.ParseArgs(["-a", "414720000", "-d", "48"]));
             Assert.Contains("-d has value in range [17, 47].", exception.Message);
         }
@@ -130,7 +131,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(
+            var exception = Assert.Throws<CommandLineException>(
                 () => options.ParseArgs(["-a", "414720000", "-d", "16"]));
             Assert.Contains("-d has value in range [17, 47].", exception.Message);
         }
@@ -145,7 +146,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(["-t", ttl, "-d", "20"]));
+            var exception = Assert.Throws<CommandLineException>(() => options.ParseArgs(["-t", ttl, "-d", "20"]));
             Assert.Contains("-t has min value 2.", exception.Message);
         }
 
@@ -158,7 +159,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(
+            var exception = Assert.Throws<CommandLineException>(
                 () => options.ParseArgs(["-a", amount, "-d", "20"]));
             Assert.Contains("-a has min value 1.", exception.Message);
         }
@@ -170,7 +171,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(
+            Assert.Throws<CommandLineException>(
                 () => options.ParseArgs(["-a", "414720000", "-t", "30", "-d", "20"]));
         }
 
@@ -181,7 +182,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["-d", "20"]));
+            Assert.Throws<CommandLineException>(() => options.ParseArgs(["-d", "20"]));
         }
 
         [Fact]
@@ -191,7 +192,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var options = new CreateCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(["-a", "414720000"]));
+            var exception = Assert.Throws<CommandLineException>(() => options.ParseArgs(["-a", "414720000"]));
             Assert.Contains("--depth is required.", exception.Message);
         }
     }

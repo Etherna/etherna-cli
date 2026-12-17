@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.Authentication.Native;
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
@@ -478,7 +479,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["-A"], TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<CommandLineException>(() => command.RunAsync(["-A"], TestContext.Current.CancellationToken));
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 

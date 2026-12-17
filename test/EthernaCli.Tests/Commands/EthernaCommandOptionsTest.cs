@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using System;
 using Xunit;
 
@@ -140,7 +141,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs([option]));
+            Assert.Throws<CommandLineException>(() => options.ParseArgs([option]));
         }
 
         [Theory]
@@ -152,7 +153,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(args));
+            var exception = Assert.Throws<CommandLineException>(() => options.ParseArgs(args));
             Assert.Contains(expectedError, exception.Message);
         }
 
@@ -167,7 +168,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(
+            var exception = Assert.Throws<CommandLineException>(
                 () => options.ParseArgs(["--gateway-url", gatewayUrl]));
             Assert.Equal(
                 $"'{gatewayUrl}' is not an absolute http or https url for --gateway-url.",
@@ -185,7 +186,7 @@ namespace Etherna.Cli.Commands
             var options = new EthernaCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(args));
+            Assert.Throws<CommandLineException>(() => options.ParseArgs(args));
         }
     }
 }

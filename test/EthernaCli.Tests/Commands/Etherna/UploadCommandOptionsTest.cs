@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using Etherna.SwarmSdk.Models;
 using System;
 using Xunit;
@@ -174,13 +175,13 @@ namespace Etherna.Cli.Commands.Etherna
         [InlineData("-r", "5", "level")]
         [InlineData("-t", "one-year", "days")]
         [InlineData("-t", "1.5", "days")]
-        public void ParseArgs_ThrowsArgumentExceptionWithAValueNotValid(string option, string value, string argName)
+        public void ParseArgs_ThrowsCommandLineExceptionWithAValueNotValid(string option, string value, string argName)
         {
             // Setup.
             var options = new UploadCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(
+            var exception = Assert.Throws<CommandLineException>(
                 () => options.ParseArgs([option, value]));
             Assert.Equal($"'{value}' is not valid for {option} {argName}.", exception.Message);
         }
@@ -195,7 +196,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Assert.
-            var exception = Assert.Throws<ArgumentException>(() => options.ParseArgs(["--ttl", ttl]));
+            var exception = Assert.Throws<CommandLineException>(() => options.ParseArgs(["--ttl", ttl]));
             Assert.Contains("--ttl has min value 2.", exception.Message);
         }
 
@@ -209,7 +210,7 @@ namespace Etherna.Cli.Commands.Etherna
             var options = new UploadCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(
+            Assert.Throws<CommandLineException>(
                 () => options.ParseArgs(["--postage", PostageBatchId, .. newBatchArgs]));
         }
     }

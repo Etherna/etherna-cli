@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
@@ -238,7 +239,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-reference"], TestContext.Current.CancellationToken));
+            var exception = await Assert.ThrowsAsync<CommandLineException>(() => command.RunAsync(["not-a-reference"], TestContext.Current.CancellationToken));
             Assert.Equal("download: 'not-a-reference' is not valid for RESOURCE address.", exception.Message);
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
@@ -252,7 +253,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args, TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<CommandLineException>(() => command.RunAsync(args, TestContext.Current.CancellationToken));
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 

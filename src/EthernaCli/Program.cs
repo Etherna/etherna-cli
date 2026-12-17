@@ -75,7 +75,7 @@ namespace Etherna.Cli
         /// <param name="ioService">The io service of the run, which the commands and the services write through</param>
         /// <param name="args">The args of the program</param>
         /// <returns>The command line parsed from the args, which the services are configured for</returns>
-        /// <exception cref="ArgumentException">The args are not valid. The message is meant for the user</exception>
+        /// <exception cref="CommandLineException">The args are not valid. The message is meant for the user</exception>
         internal static ParsedCommandLine ConfigureServices(
             IServiceCollection services,
             IIoService ioService,
@@ -219,7 +219,7 @@ namespace Etherna.Cli
             var error = exception switch
             {
                 //a mistake in the args, and a failed sign in: their message is meant for the user
-                ArgumentException or SignInException => exception.Message,
+                CommandLineException or SignInException => exception.Message,
                 //a saved session whose refresh is refused is deleted: the next command signs in again
                 _ when exception.FindSessionEnded() is not null =>
                     "The session is over: sign in again, with 'etherna login' to keep the new session",

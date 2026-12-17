@@ -537,6 +537,23 @@ namespace Etherna.Cli
             ioServiceMock.VerifyNoOtherCalls();
         }
 
+        [Fact]
+        public void WriteRunError_ReportsAnArgumentExceptionWhole()
+        {
+            // Setup.
+            //an ArgumentException of the run is not a mistake in the args
+            var exception = new ArgumentException("Value cannot be null. (Parameter 'batchId')");
+            var ioServiceMock = new Mock<IIoService>();
+
+            // Action.
+            Program.WriteRunError(ioServiceMock.Object, exception);
+
+            // Assert.
+            //with its type and its stack trace, as any other error of the run
+            ioServiceMock.Verify(io => io.WriteErrorLine(exception.ToString(), false), Times.Once);
+            ioServiceMock.VerifyNoOtherCalls();
+        }
+
         [Theory]
         [InlineData("thrown")]
         [InlineData("wrapped")]

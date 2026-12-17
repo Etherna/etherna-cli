@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.Authentication.Native;
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Commands.Models;
 using System;
 using System.Threading;
@@ -32,7 +33,7 @@ namespace Etherna.Cli.Commands.Etherna
 
             // Parse args.
             if (commandArgs.Length != 0)
-                throw new ArgumentException("Logout doesn't receive arguments");
+                throw new CommandLineException("Logout doesn't receive arguments");
 
             // End the saved session, deleting it and revoking it on the SSO.
             if (!await ethernaSignInService.TryRestoreSessionAsync(cancellationToken))

@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.Authentication.Native;
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
@@ -111,7 +112,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(
+            var exception = await Assert.ThrowsAsync<CommandLineException>(
                 () => command.RunAsync([tempDirectory.DirPath], TestContext.Current.CancellationToken));
             Assert.Equal($"No chunks found in \"{tempDirectory.DirPath}\"", exception.Message);
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
@@ -342,7 +343,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(
+            await Assert.ThrowsAsync<CommandLineException>(
                 () => command.RunAsync([tempDirectory.DirPath, tempDirectory.DirPath], TestContext.Current.CancellationToken));
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }

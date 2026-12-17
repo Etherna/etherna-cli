@@ -14,6 +14,7 @@
 
 using Etherna.Authentication;
 using Etherna.Authentication.Native;
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Exceptions;
 using System;
@@ -64,7 +65,7 @@ namespace Etherna.Cli.Services
                 return options.ApiKey;
 
             if (!File.Exists(options.ApiKeyFilePath))
-                throw new ArgumentException($"Api key file \"{options.ApiKeyFilePath}\" does not exist");
+                throw new CommandLineException($"Api key file \"{options.ApiKeyFilePath}\" does not exist");
 
             return (await File.ReadAllTextAsync(options.ApiKeyFilePath, cancellationToken)).Trim();
         }

@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Commands.Models;
 using Etherna.Cli.Extensions;
 using Etherna.Cli.Services;
@@ -59,7 +60,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             // Search chunks.
             var chunkFiles = Directory.GetFiles(dirPath, '*' + LocalDirectoryChunkStore.CacFileExtension, SearchOption.TopDirectoryOnly);
             if (chunkFiles.Length == 0)
-                throw new ArgumentException($"No chunks found in \"{dirPath}\"");
+                throw new CommandLineException($"No chunks found in \"{dirPath}\"");
 
             // Authenticate user.
             await authService.SignInAsync(cancellationToken);

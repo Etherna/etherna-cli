@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using System;
 using Xunit;
 
@@ -53,7 +54,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var options = new CreateCommandOptions();
 
             // Assert.
-            Assert.Throws<ArgumentException>(() => options.ParseArgs(["--index-filename"]));
+            Assert.Throws<CommandLineException>(() => options.ParseArgs(["--index-filename"]));
         }
     }
 }

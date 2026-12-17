@@ -25,12 +25,12 @@ namespace Etherna.Cli.Commands.Etherna
         private const int DefaultPostageBatchTtlDays = 365;
 
         // Options.
-        public CommandOption<PostageBatchId> UsePostageBatchId { get; } = new(null, "--postage", "Use an existing postage batch. Create a new otherwise") { ArgNames = ["batch-id"] };
+        public CommandOption<PostageBatchId> UsePostageBatchId { get; } = new(null, "--postage", "Use an existing postage batch. Create a new otherwise") { ValueName = "batch-id" };
         public CommandOption NewPostageAutoPurchase { get; } = new("-A", "--auto-purchase", "Auto purchase new postage batch");
-        public CommandOption<ushort> CompactLevel { get; } = new("-c", "--compact-level", "Chunks compact level") { ArgNames = ["level"] };
-        public CommandEnumOption<RedundancyLevel> RedundancyLevel { get; } = new("-r", "--redundancy-level", "Redundancy level, by name or by number from 0 to 4") { ArgNames = ["level"] };
-        public CommandOption<string> NewPostageLabel { get; } = new("-l", "--label", "Label of new postage batch") { ArgNames = ["text"] };
-        public CommandOption<int> NewPostageTtlDays { get; } = new("-t", "--ttl", $"TTL (days) of new postage batch (default: {DefaultPostageBatchTtlDays} days)", DefaultPostageBatchTtlDays) { ArgNames = ["days"] };
+        public CommandOption<ushort> CompactLevel { get; } = new("-c", "--compact-level", "Chunks compact level") { ValueName = "level" };
+        public CommandEnumOption<RedundancyLevel> RedundancyLevel { get; } = new("-r", "--redundancy-level", "Redundancy level, by name or by number from 0 to 4") { ValueName = "level" };
+        public CommandOption<string> NewPostageLabel { get; } = new("-l", "--label", "Label of new postage batch") { ValueName = "text" };
+        public CommandOption<int> NewPostageTtlDays { get; } = new("-t", "--ttl", $"TTL (days) of new postage batch (default: {DefaultPostageBatchTtlDays} days)", DefaultPostageBatchTtlDays) { ValueName = "days" };
         public CommandOption OfferDownload { get; } = new("-f", "--fund-traffic", "Fund resource traffic to everyone");
         public CommandOption Pin { get; } = new(null, "--pin", "Pin resource");
 

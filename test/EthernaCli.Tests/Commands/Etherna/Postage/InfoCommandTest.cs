@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Sdk.Users.Gateway.Services;
 using Etherna.SwarmSdk;
@@ -171,7 +172,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand(gatewayServiceMock.Object);
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(["not-a-batch-id"], TestContext.Current.CancellationToken));
+            var exception = await Assert.ThrowsAsync<CommandLineException>(() => command.RunAsync(["not-a-batch-id"], TestContext.Current.CancellationToken));
             Assert.Equal("info: 'not-a-batch-id' is not valid for POSTAGE_ID batch-id.", exception.Message);
             gatewayServiceMock.VerifyNoOtherCalls();
         }
@@ -183,7 +184,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand(gatewayServiceMock.Object);
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync([BatchIdString, BatchIdString], TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<CommandLineException>(() => command.RunAsync([BatchIdString, BatchIdString], TestContext.Current.CancellationToken));
         }
 
         // Helpers.

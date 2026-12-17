@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
@@ -190,7 +191,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(() => command.RunAsync(args, TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<CommandLineException>(() => command.RunAsync(args, TestContext.Current.CancellationToken));
         }
 
         // Helpers.

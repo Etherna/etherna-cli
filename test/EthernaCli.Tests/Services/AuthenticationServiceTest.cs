@@ -14,6 +14,7 @@
 
 using Etherna.Authentication;
 using Etherna.Authentication.Native;
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Exceptions;
 using Moq;
@@ -198,7 +199,7 @@ namespace Etherna.Cli.Services
             var authenticationService = BuildAuthenticationService(null, apiKeyFilePath);
 
             // Assert.
-            var exception = await Assert.ThrowsAsync<ArgumentException>(
+            var exception = await Assert.ThrowsAsync<CommandLineException>(
                 () => authenticationService.SignInAsync(TestContext.Current.CancellationToken));
             Assert.Equal($"Api key file \"{apiKeyFilePath}\" does not exist", exception.Message);
             ethernaSignInServiceMock.VerifyNoOtherCalls();

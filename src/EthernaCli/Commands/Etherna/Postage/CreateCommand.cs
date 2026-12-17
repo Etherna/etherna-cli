@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Commands.Models;
 using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
@@ -41,7 +42,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
 
             // Parse args.
             if (commandArgs.Length != 0)
-                throw new ArgumentException("Create postage batch doesn't receive arguments");
+                throw new CommandLineException("Create postage batch doesn't receive arguments");
 
             // Start the report of the results, before anything can fail.
             await resultReporterService.StartReportAsync();

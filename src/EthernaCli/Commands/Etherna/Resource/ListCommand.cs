@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Commands.Models;
 using Etherna.Cli.Services;
 using Etherna.Sdk.Users.Gateway.Services;
@@ -34,7 +35,7 @@ namespace Etherna.Cli.Commands.Etherna.Resource
 
             // Parse args.
             if (commandArgs.Length != 0)
-                throw new ArgumentException("List resources doesn't receive arguments");
+                throw new CommandLineException("List resources doesn't receive arguments");
 
             // Authenticate user.
             await authService.SignInAsync(cancellationToken);

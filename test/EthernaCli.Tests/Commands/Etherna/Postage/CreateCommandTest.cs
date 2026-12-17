@@ -12,6 +12,7 @@
 // You should have received a copy of the GNU Affero General Public License along with Etherna CLI.
 // If not, see <https://www.gnu.org/licenses/>.
 
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Etherna.Cli.Models.Domain;
 using Etherna.Cli.Services;
@@ -265,7 +266,7 @@ namespace Etherna.Cli.Commands.Etherna.Postage
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(
+            await Assert.ThrowsAsync<CommandLineException>(
                 () => command.RunAsync(["-a", "414720000", "-d", "20", "unexpected"], TestContext.Current.CancellationToken));
             authServiceMock.Verify(a => a.SignInAsync(It.IsAny<CancellationToken>()), Times.Never);
         }

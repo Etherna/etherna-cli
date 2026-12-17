@@ -13,6 +13,7 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 using Etherna.Authentication.Native;
+using Etherna.CliHelper.Commands;
 using Etherna.CliHelper.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -84,7 +85,7 @@ namespace Etherna.Cli.Commands.Etherna
             var command = BuildCommand();
 
             // Assert.
-            await Assert.ThrowsAsync<ArgumentException>(
+            await Assert.ThrowsAsync<CommandLineException>(
                 () => command.RunAsync(["unexpected"], TestContext.Current.CancellationToken));
             ethernaSignInServiceMock.VerifyNoOtherCalls();
         }

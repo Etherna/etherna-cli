@@ -22,13 +22,13 @@ namespace Etherna.Cli.Commands
     internal sealed class EthernaCommandOptions : CommandOptionsBase
     {
         // Options.
-        public CommandOption<string> ApiKey { get; } = new("-k", "--api-key", "Api Key (optional)") { ArgNames = ["key"] };
-        public CommandOption<string> ApiKeyFilePath { get; } = new(null, "--api-key-file", "Read the Api Key from a file") { ArgNames = ["path"] };
+        public CommandOption<string> ApiKey { get; } = new("-k", "--api-key", "Api Key (optional)") { ValueName = "key" };
+        public CommandOption<string> ApiKeyFilePath { get; } = new(null, "--api-key-file", "Read the Api Key from a file") { ValueName = "path" };
         public CommandOption UseBeeApi { get; } = new(null, "--bee", "Use bee API");
         public CommandOption IsDryRun { get; } = new(null, "--dry", "Run in dry mode. Any action on swarm gateway is performed read-only");
-        public CommandConvertedOption<string> CustomGatewayUrl { get; } = new(null, "--gateway-url", "Custom gateway url", ConvertGatewayUrl) { ArgNames = ["url"] };
+        public CommandConvertedOption<string> CustomGatewayUrl { get; } = new(null, "--gateway-url", "Custom gateway url", ConvertGatewayUrl) { ValueName = "url" };
         public CommandOption IgnoreUpdate { get; } = new("-i", "--ignore-update", "Ignore new versions of Etherna CLI");
-        public CommandOption<string> OutputFilePath { get; } = new("-w", "--write-file", "Write each result of upload, chunk create and postage create as a JSON line to a file, or to the standard output with '-'") { ArgNames = ["path"] };
+        public CommandOption<string> OutputFilePath { get; } = new("-w", "--write-file", "Write each result of upload, chunk create and postage create as a JSON line to a file, or to the standard output with '-'") { ValueName = "path" };
 
         // Requirements.
         public override IEnumerable<OptionRequirementBase> Requirements =>
