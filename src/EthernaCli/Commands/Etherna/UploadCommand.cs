@@ -140,7 +140,7 @@ namespace Etherna.Cli.Commands.Etherna
                     {
                         try
                         {
-                            await gatewayService.FundResourceDownloadAsync(reference.Hash, cancellationToken: cancellationToken);
+                            await gatewayService.FundResourceDownloadAsync(reference, cancellationToken: cancellationToken);
                         }
                         catch (Exception e) when (!cancellationToken.IsCancellationRequested)
                         {
