@@ -31,6 +31,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -151,14 +152,14 @@ namespace Etherna.Cli
         public async Task Main_EndsARunCanceledBySigTermWithItsExitCode()
         {
             // Setup.
-            Assert.SkipWhen(OperatingSystem.IsWindows(), "The signal is sent with kill");
+            Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no SIGTERM to send");
             //a gateway that accepts the download and never answers
             using var gateway = new TcpListener(IPAddress.Loopback, 0);
             gateway.Start();
             var gatewayUrl = $"http://127.0.0.1:{((IPEndPoint)gateway.LocalEndpoint).Port}/";
             using var tempDirectory = new TempDirectory();
-            using var process = StartProgramProcess(
-                "-i", "--gateway-url", gatewayUrl, "download", "-a", "-o", tempDirectory.DirPath, ResourceRef);
+            using var process = Process.Start(CreateProgramStartInfo(
+                ["-i", "--gateway-url", gatewayUrl, "download", "-a", "-o", tempDirectory.DirPath, ResourceRef]))!;
             try
             {
                 var errorTask = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
@@ -166,13 +167,15 @@ namespace Etherna.Cli
                 using var download = await gateway.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
 
                 // Action.
-                using var kill = Process.Start("kill", ["-TERM", process.Id.ToString(CultureInfo.InvariantCulture)]);
+                Assert.True(process.Signal(PosixSignal.SIGTERM));
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
                 timeout.CancelAfter(TimeSpan.FromSeconds(30));
-                await process.WaitForExitAsync(timeout.Token);
+                var exitStatus = await process.WaitForExitStatusAsync(timeout.Token);
 
                 // Assert.
-                Assert.Equal(143, process.ExitCode);
+                //the program returns the code by itself: a process the signal ends has the same one
+                Assert.Equal(143, exitStatus.ExitCode);
+                Assert.Null(exitStatus.Signal);
                 //the log of the run ends with the cancellation, and the download wrote no data
                 Assert.EndsWith(
                     "\nCanceled.",
@@ -591,6 +594,18 @@ namespace Etherna.Cli
                 [ConsoleSpecialKey.ControlC],
                 CultureInfo.InvariantCulture)!;
 
+        /// <summary>
+        /// Create the start info of the program in its own process, with its output and its errors redirected. It is
+        /// started from its app host, which the build copies beside the tests: the process of the tests is their own
+        /// executable, not the dotnet host
+        /// </summary>
+        private static ProcessStartInfo CreateProgramStartInfo(string[] args) =>
+            new(Path.ChangeExtension(typeof(Program).Assembly.Location, OperatingSystem.IsWindows() ? ".exe" : null), args)
+            {
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
+            };
+
         private static string FindRepositoryPath()
         {
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -620,32 +635,10 @@ namespace Etherna.Cli
         /// </summary>
         private static async Task<int> RunProgramProcessAsync(params string[] args)
         {
-            using var process = StartProgramProcess(args);
-            await Task.WhenAll(
-                process.StandardOutput.ReadToEndAsync(),
-                process.StandardError.ReadToEndAsync());
-            await process.WaitForExitAsync();
-
-            return process.ExitCode;
-        }
-
-        /// <summary>
-        /// Start the program in its own process, with its output and its errors redirected. It is started from its
-        /// app host, which the build copies beside the tests: the process of the tests is their own executable, not
-        /// the dotnet host
-        /// </summary>
-        private static Process StartProgramProcess(params string[] args)
-        {
-            var startInfo = new ProcessStartInfo(
-                Path.ChangeExtension(typeof(Program).Assembly.Location, OperatingSystem.IsWindows() ? ".exe" : null))
-            {
-                RedirectStandardError = true,
-                RedirectStandardOutput = true
-            };
-            foreach (var arg in args)
-                startInfo.ArgumentList.Add(arg);
-
-            return Process.Start(startInfo) ?? throw new InvalidOperationException("The program didn't start");
+            var result = await Process.RunAndCaptureTextAsync(
+                CreateProgramStartInfo(args),
+                TestContext.Current.CancellationToken);
+            return result.ExitStatus.ExitCode;
         }
     }
 }
