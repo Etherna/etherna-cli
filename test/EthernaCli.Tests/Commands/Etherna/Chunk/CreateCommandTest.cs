@@ -164,6 +164,32 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
         }
 
         [Fact]
+        public async Task RunAsync_ThrowsWhenAChunkCanNotBeWritten()
+        {
+            // Setup.
+            var sourcePath = await WriteSourceFileAsync("source.bin", 10000);
+            var writtenDirPath = tempDirectory.GetPath("written-chunks");
+            await BuildCommand().RunAsync([sourcePath, writtenDirPath], TestContext.Current.CancellationToken);
+            reportedResults.Clear();
+
+            //a directory has the name of the file of a chunk
+            var outputDirPath = tempDirectory.GetPath("chunks");
+            Directory.CreateDirectory(Path.Combine(
+                outputDirPath,
+                Path.GetFileName(Directory.GetFiles(writtenDirPath)[0])));
+            var command = BuildCommand();
+
+            // Assert.
+            var exception = await Assert.ThrowsAnyAsync<Exception>(
+                () => command.RunAsync([sourcePath, outputDirPath], TestContext.Current.CancellationToken));
+
+            //the source is reported as failed
+            var reportedResult = Assert.Single(reportedResults);
+            Assert.Equal(CommandResultOutcome.Failed, reportedResult.Outcome);
+            Assert.Same(exception, reportedResult.Exception);
+        }
+
+        [Fact]
         public async Task RunAsync_ThrowsWithASourceThatDoesNotExist()
         {
             // Setup.

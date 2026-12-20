@@ -110,7 +110,7 @@ namespace Etherna.Cli.Commands.Etherna.Chunk
                         
                         var chunkBatchFiles = chunkFiles.Skip(totalUploaded).Take(ChunkBatchMaxSize).ToArray();
                         
-                        List<SwarmChunk> chunkBatch = [];
+                        var chunkBatch = new List<SwarmChunk>(capacity: chunkBatchFiles.Length);
                         foreach (var chunkFile in chunkBatchFiles)
                             chunkBatch.Add(new SwarmCac(
                                 Path.GetFileNameWithoutExtension(chunkFile),
